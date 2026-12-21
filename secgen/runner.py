@@ -47,6 +47,12 @@ def plan(job, A, cat, r):
             pool = [e for e in d["benign"] if e in d["events"]] or list(d["events"])
             ev = r.choice(pool)
             evs.append(Ev(now - dt.timedelta(seconds=r.random() * window), did, ev, {}, "noise", ev))
+    # "twin" devices: the same event in a second wire format (e.g. CrowdStrike JSON for FortiSIEM + CEF for FortiAnalyzer).
+    # The twin never raises its own FortiSOAR alert, so each detection still opens only one.
+    for e in list(evs):
+        tw = (cat.get(e.dev) or {}).get("twin")
+        if tw and tw in cat and e.ev in cat[tw]["events"]:
+            evs.append(Ev(e.ts, tw, e.ev, e.ctx, e.scen, e.title, e.mitre, False, e.sev))
     evs.sort(key=lambda e: e.ts)
     return evs[:MAX_EVENTS], warn
 

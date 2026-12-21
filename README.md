@@ -81,9 +81,15 @@ Attack steps that matter are tagged with MITRE ATT&CK techniques where applicabl
 ## Supported sources
 **Fortinet:** FortiGate (traffic, IPS, DoS, AI application control, DNS and web filter, admin events), FortiClient ZTNA / EMS, FortiSASE, FortiMail, FortiMail Workspace Security, FortiDLP, FortiAIGate, FortiNDR Cloud.
 
-**Third party:** Active Directory (Windows Security events), DNS, CrowdStrike Falcon, Palo Alto Networks PAN-OS, Microsoft Entra ID, Okta, Microsoft 365, AWS CloudTrail, Cloudflare, Zscaler, Linux auditd.
+**Third party:** Active Directory (Windows Security events, Snare and JSON), DNS, CrowdStrike Falcon (JSON and CEF), Palo Alto Networks PAN-OS, Microsoft Entra ID, Okta, Microsoft 365, AWS CloudTrail, Cloudflare, Zscaler, Linux auditd.
 
 Each source has several event types. Open the **Devices** tab to read or edit the log template for any of them.
+
+Two sources are generated in **two formats** at once, because the products that read them expect different ones:
+- **CrowdStrike Falcon:** JSON in the Falcon Streaming API form (what FortiSIEM pulls) and CEF over syslog (what FortiAnalyzer's built-in CrowdStrike parser reads).
+- **Active Directory:** Snare-style text and NXLog-style JSON (the form FortiAnalyzer's built-in Windows parser reads).
+
+On the **Run** page, open a device's panel to choose which receivers get which format. For example, send the JSON CrowdStrike device to FortiSIEM and the CEF device to FortiAnalyzer.
 
 ## Custom devices
 Need a product that is not listed? On the **Custom device** tab:

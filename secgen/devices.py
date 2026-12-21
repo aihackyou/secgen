@@ -142,6 +142,28 @@ dev("ad", "Microsoft", "Active Directory (Windows Security)", "Identity", "text"
     "log_cleared": ("high", AD + '1102' + ADH + 'Success Audit\t{{dc}}\tLog clear\t\tThe audit log was cleared. Subject: Account Name: {{user}}\t{{int:1000-99999}}'),
 }, ["logon_ok", "logon_ok", "logon_ok", "kerberos_tgt", "kerberos_tgt", "logon_fail"])
 
+# ---------------------------------------------------------------- Active Directory (Windows events as NXLog-style JSON)
+# Same events as the Snare device above, in the JSON form FortiAnalyzer's built-in "Windows Event Log Parser"
+# recognises (it matches a syslog line holding {"EventTime": ...}). Generated alongside the Snare device ("twin").
+WJ = ('<13>{{ts_syslog}} {{dc}} {"EventTime":"{{ts_date}} {{ts_time}}","Hostname":"{{dc}}","EventType":"%s","Severity":"INFO",'
+      '"EventID":%d,"SourceName":"Microsoft-Windows-Security-Auditing","Channel":"Security","Category":"%s",%s,"Message":"%s"}')
+AUD, FAIL = "AUDIT_SUCCESS", "AUDIT_FAILURE"
+dev("ad_json", "Microsoft", "Windows Security (JSON)", "Identity", "json", "syslog", "nxlog",
+    {"dev_name": "DC01", "serial": ""}, {
+    "logon_ok": ("low", WJ % (AUD, 4624, "Logon", '"AccountName":"{{user}}","AccountType":"User","Domain":"{{ad_domain}}","LogonType":"{{logon_type}}","IpAddress":"{{src_ip}}","WorkstationName":"{{host}}","AuthenticationPackageName":"NTLM"', "An account was successfully logged on.")),
+    "logon_fail": ("medium", WJ % (FAIL, 4625, "Logon", '"AccountName":"{{user}}","AccountType":"User","Domain":"{{ad_domain}}","LogonType":"3","IpAddress":"{{src_ip}}","Status":"0xC000006D","SubStatus":"0xC000006A"', "An account failed to log on.")),
+    "lockout": ("medium", WJ % (AUD, 4740, "User Account Management", '"AccountName":"{{user}}","AccountType":"User","Domain":"{{ad_domain}}","CallerComputerName":"{{host}}"', "A user account was locked out.")),
+    "kerberos_tgt": ("low", WJ % (AUD, 4768, "Kerberos Authentication Service", '"AccountName":"{{user}}","AccountType":"User","Domain":"{{ad_domain}}","IpAddress":"{{src_ip}}","TicketEncryptionType":"0x12"', "A Kerberos authentication ticket (TGT) was requested.")),
+    "kerberoast": ("high", WJ % (AUD, 4769, "Kerberos Service Ticket Operations", '"AccountName":"{{user}}","AccountType":"User","Domain":"{{ad_domain}}","IpAddress":"{{src_ip}}","ServiceName":"svc_sql","TicketEncryptionType":"0x17"', "A Kerberos service ticket was requested.")),
+    "account_created": ("medium", WJ % (AUD, 4720, "User Account Management", '"AccountName":"{{user}}","AccountType":"User","Domain":"{{ad_domain}}","TargetUserName":"{{user2}}"', "A user account was created.")),
+    "group_add_da": ("critical", WJ % (AUD, 4728, "Security Group Management", '"AccountName":"{{user}}","AccountType":"User","Domain":"{{ad_domain}}","MemberName":"{{user2}}","TargetUserName":"Domain Admins"', "A member was added to a security-enabled global group.")),
+    "special_priv": ("medium", WJ % (AUD, 4672, "Special Logon", '"AccountName":"{{user}}","AccountType":"User","Domain":"{{ad_domain}}","PrivilegeList":"SeDebugPrivilege SeBackupPrivilege SeTakeOwnershipPrivilege"', "Special privileges assigned to new logon.")),
+    "dcsync": ("critical", WJ % (AUD, 4662, "Directory Service Access", '"AccountName":"{{user}}","AccountType":"User","Domain":"{{ad_domain}}","ObjectType":"domainDNS","Properties":"DS-Replication-Get-Changes-All","IpAddress":"{{src_ip}}"', "An operation was performed on an object.")),
+    "proc_create": ("medium", WJ % (AUD, 4688, "Process Creation", '"AccountName":"{{user}}","AccountType":"User","Domain":"{{ad_domain}}","NewProcessName":"C:\\\\Windows\\\\System32\\\\{{proc}}","CommandLine":"{{cmd}}"', "A new process has been created.")),
+    "log_cleared": ("high", WJ % (AUD, 1102, "Log clear", '"AccountName":"{{user}}","AccountType":"User","Domain":"{{ad_domain}}"', "The audit log was cleared.")),
+}, [])
+D["ad"]["twin"] = "ad_json"
+
 # ---------------------------------------------------------------- DNS (BIND-style query log)
 dev("dns", "ISC", "DNS server (query log)", "DNS", "text", "syslog", "named",
     {"dev_name": "DNS01", "serial": ""}, {
@@ -163,6 +185,26 @@ dev("crowdstrike", "CrowdStrike", "Falcon", "Endpoint", "json", "api", "crowdstr
     "idp_priv_esc": ("critical", '{"metadata":{"customerIDString":"{{hex:32}}","offset":{{int:100000-9999999}},"eventType":"IdentityProtectionEvent","eventCreationTime":{{ts_epoch_ms}},"version":"1.0"},"event":{"DetectName":"Privileged Group Membership Change","UserPrincipalName":"{{email_to}}","TargetAccount":"{{user2}}","Group":"Domain Admins","Severity":4,"SeverityName":"Critical","Tactic":"Privilege Escalation","Technique":"Account Manipulation"}}'),
     "benign_proc": ("low", '{"metadata":{"customerIDString":"{{hex:32}}","offset":{{int:100000-9999999}},"eventType":"AuthActivityAuditEvent","eventCreationTime":{{ts_epoch_ms}},"version":"1.0"},"event":{"OperationName":"sensor_heartbeat","UserId":"{{email_to}}","ComputerName":"{{host}}","Success":true}}'),
 }, ["benign_proc", "benign_proc"])
+
+# ---------------------------------------------------------------- CrowdStrike Falcon (CEF over syslog)
+# Same events as the streaming-API device above, in the CEF form the Falcon SIEM Connector / log collector writes.
+# FortiAnalyzer's built-in "CrowdStrike Falcon Log Parser" matches this shape: CEF:0|CrowdStrike|FalconHost|<ver>|<event type>|<name>|<severity>|k=v ...
+# (FortiSIEM pulls the JSON form from the Falcon Streaming API, so both are generated: see "twin" in runner.plan.)
+CC = '{{ts_syslog}} falcon CEF:0|CrowdStrike|FalconHost|1.0|'
+CK = ('rt={{ts_epoch_ms}} dhost={{host}} duser={{user}} dntdom={{ad_domain}} dvc={{src_ip}} shost={{host}} suser={{user}} src={{src_ip}} '
+      'fileHash={{sha256}} cs6Label=FalconHostLink cs6=https://falcon.crowdstrike.com/activity/detections/detail/{{hex:32}}/{{int:100000000-999999999}}')
+dev("crowdstrike_cef", "CrowdStrike", "Falcon (CEF)", "Endpoint", "cef", "syslog", "falcon",
+    {"dev_name": "falcon", "serial": ""}, {
+    "det_macro": ("high", '<131>' + CC + 'DetectionSummaryEvent|Suspicious Office Child Process|High|' + CK + ' fname=powershell.exe filePath=\\Device\\HarddiskVolume3\\Windows\\System32\\WindowsPowerShell\\v1.0'),
+    "det_cred_dump": ("critical", '<130>' + CC + 'DetectionSummaryEvent|Credential Dumping|Critical|' + CK + ' fname=rundll32.exe filePath=\\Windows\\System32'),
+    "det_lolbin": ("medium", '<132>' + CC + 'DetectionSummaryEvent|Living off the Land Binary|Medium|' + CK + ' fname=certutil.exe filePath=\\Windows\\System32'),
+    "det_ransomware": ("critical", '<130>' + CC + 'DetectionSummaryEvent|Ransomware|Critical|' + CK + ' fname={{choice:svchost32.exe|updater.exe|locker.exe}} filePath=\\Users\\Public'),
+    "det_shadow_delete": ("critical", '<130>' + CC + 'DetectionSummaryEvent|Inhibit System Recovery|Critical|' + CK + ' fname=vssadmin.exe filePath=\\Windows\\System32'),
+    "idp_impossible_travel": ("high", '<131>' + CC + 'IdentityProtectionEvent|Impossible Travel|High|rt={{ts_epoch_ms}} suser={{email_to}} src={{src_ip}} cs6Label=FalconHostLink cs6=https://falcon.crowdstrike.com/identity-protection/detections/{{hex:32}}'),
+    "idp_priv_esc": ("critical", '<130>' + CC + 'IdentityProtectionEvent|Privileged Group Membership Change|Critical|rt={{ts_epoch_ms}} suser={{email_to}} duser={{user2}} cs6Label=FalconHostLink cs6=https://falcon.crowdstrike.com/identity-protection/detections/{{hex:32}}'),
+    "benign_proc": ("low", '<134>' + CC + 'AuthActivityAuditEvent|sensor_heartbeat|Low|rt={{ts_epoch_ms}} suser={{email_to}} dhost={{host}}'),
+}, [])
+D["crowdstrike"]["twin"] = "crowdstrike_cef"   # every CrowdStrike event is also generated in CEF form (see runner.plan)
 
 # ---------------------------------------------------------------- Palo Alto PAN-OS (CSV syslog)
 PA = '<14>{{ts_syslog}} PA-3220 1,{{ts_pan}},0123456789,'
