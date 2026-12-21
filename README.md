@@ -166,3 +166,7 @@ Bug reports and ideas are welcome through GitHub issues. If a log format does no
 
 ## Disclaimer
 SecGen is an independent project and is not affiliated with, endorsed by or supported by Fortinet, Inc. Fortinet, FortiGate, FortiSIEM, FortiAnalyzer, FortiSOAR, FortiMail, FortiDLP, FortiAIGate, FortiNDR, FortiClient and FortiSASE are trademarks of Fortinet, Inc. All other product names, including those of the third-party sources, are trademarks of their respective owners and are used only to describe compatibility. The software is provided as is, without warranty.
+
+## License
+
+[MIT](LICENSE) © 2026 Ricardo Riveira.
