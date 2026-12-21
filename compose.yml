@@ -1,0 +1,14 @@
+# SecGen - standard mode (generate and send logs / alerts).
+# 1) Replace aihackyou below with the GitHub user or organisation that published the image.
+# 2) docker compose up -d      -> open http://<server-ip>:8088
+services:
+  secgen:
+    image: ghcr.io/aihackyou/secgen:latest
+    container_name: secgen
+    restart: unless-stopped
+    ports:
+      - "8088:8088"
+    volumes:
+      - secgen-data:/app/data
+volumes:
+  secgen-data:

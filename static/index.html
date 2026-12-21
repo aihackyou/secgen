@@ -1,0 +1,341 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SecGen</title>
+<link rel="icon" type="image/png" href="/favicon.png">
+<style>
+:root{
+  --paper:#f3f5f9; --surface:#fff; --ink:#0c1424; --ink2:#46526b; --rule:#d8dde8; --rule2:#e9ecf3;
+  --blue:#2036d3; --blue-d:#1628a8; --blue-soft:#e8ebfd;
+  --low:#8d99b0; --med:#d99a00; --high:#ec5f1c; --crit:#cf1240; --ok:#127a4f; --bad:#b3123a;
+  --display:"Bahnschrift","DIN Alternate","DIN 1451 Std","Roboto Condensed","Arial Narrow","Helvetica Neue Condensed",system-ui,sans-serif;
+  --body:"Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,Roboto,"Helvetica Neue",sans-serif;
+  --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html{scroll-padding-top:70px}
+body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.5 var(--body);-webkit-font-smoothing:antialiased}
+:focus-visible{outline:2px solid var(--blue);outline-offset:2px;border-radius:4px}
+
+/* top bar */
+.top{position:sticky;top:0;z-index:20;background:var(--ink);color:#fff;display:flex;align-items:stretch;gap:28px;padding:0 28px;height:54px}
+.brand{display:flex;align-items:center;gap:10px;font:600 21px var(--display);letter-spacing:.2px}
+.brand img{display:block;height:40px;width:auto}
+.tabs{display:flex;gap:4px;align-items:stretch;overflow-x:auto}
+.tabs button{background:none;border:0;color:#aeb8cf;font:500 14px var(--body);padding:0 14px;cursor:pointer;border-bottom:3px solid transparent;margin-top:3px;white-space:nowrap}
+.tabs button:hover{color:#fff}.tabs button.on{color:#fff;border-bottom-color:#7f8dff}
+.stat{margin-left:auto;align-self:center;font-size:13px;color:#aeb8cf;display:flex;align-items:center;gap:8px;white-space:nowrap}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--low);display:inline-block}
+.dot.live{background:#4be39a;box-shadow:0 0 0 3px rgba(75,227,154,.25)}
+main{max-width:1560px;margin:0 auto;padding:30px 28px 70px}
+section.pg{display:none}section.pg.on{display:block}
+h1{font:600 36px/1.1 var(--display);letter-spacing:-.01em;margin:0 0 6px}
+.lead{color:var(--ink2);max-width:68ch;margin:0 0 26px}
+h2{font:600 19px/1.2 var(--display);margin:0 0 4px;letter-spacing:.1px}
+.sub{color:var(--ink2);font-size:13.5px;margin:0 0 12px;max-width:64ch}
+
+/* form parts */
+label.f{display:flex;flex-direction:column;gap:4px;font-size:12.5px;color:var(--ink2);font-weight:500}
+input,select,textarea{font:inherit;color:var(--ink);background:var(--surface);border:1px solid var(--rule);border-radius:5px;padding:7px 9px;min-width:0}
+input:hover,select:hover,textarea:hover{border-color:#b9c1d3}
+input[type=checkbox],input[type=radio]{accent-color:var(--blue);width:16px;height:16px;padding:0}
+textarea{width:100%;font:12.5px/1.5 var(--mono)}
+.row{display:flex;flex-wrap:wrap;gap:14px;align-items:flex-end}.row+.row{margin-top:12px}
+.btn{font:600 14px var(--body);border-radius:6px;padding:8px 15px;cursor:pointer;border:1px solid var(--rule);background:var(--surface);color:var(--ink)}
+.btn:hover{border-color:#aab3c8}.btn:disabled{opacity:.5;cursor:default}
+.btn.main{background:var(--blue);border-color:var(--blue);color:#fff}.btn.main:hover{background:var(--blue-d)}
+.btn.quiet{border-color:transparent;background:none;color:var(--blue);padding:8px 6px}.btn.quiet:hover{text-decoration:underline}
+.btn.warn{color:var(--bad)}
+.seg{display:inline-flex;border:1px solid var(--rule);border-radius:6px;overflow:hidden;background:var(--surface)}
+.seg button{border:0;background:none;padding:7px 13px;font:500 13.5px var(--body);cursor:pointer;color:var(--ink2);border-right:1px solid var(--rule)}
+.seg button:last-child{border-right:0}.seg button.on{background:var(--blue);color:#fff}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--rule);background:var(--surface);border-radius:99px;padding:6px 14px 6px 10px;cursor:pointer;font-size:14px;user-select:none}
+.chip small{color:var(--ink2);font-size:12px}
+.chip:has(input:checked){border-color:var(--blue);background:var(--blue-soft)}
+.chip.off{opacity:.55}
+.note{border-left:3px solid var(--blue);background:var(--blue-soft);padding:9px 13px;border-radius:0 5px 5px 0;font-size:13.5px;margin:0 0 20px;max-width:90ch}
+.note.amber{border-color:var(--med);background:#fff5db}
+.ok{color:var(--ok)}.bad{color:var(--bad)}.mut{color:var(--ink2)}.small{font-size:13px}
+.sev{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--low);margin-right:6px;flex:none}
+.sev.medium{background:var(--med)}.sev.high{background:var(--high)}.sev.critical{background:var(--crit)}
+pre{background:#0f1830;color:#dfe6fb;border-radius:6px;padding:10px 12px;overflow:auto;font:12px/1.5 var(--mono);white-space:pre-wrap;word-break:break-all;margin:6px 0}
+table{width:100%;border-collapse:collapse}th{font:600 12.5px var(--body);color:var(--ink2);text-align:left;padding:6px 10px 6px 0;border-bottom:1px solid var(--rule)}
+td{padding:7px 10px 7px 0;border-bottom:1px solid var(--rule2);vertical-align:middle}
+details>summary{cursor:pointer;font-weight:600;color:var(--blue);padding:6px 0}
+
+/* run page */
+.run{display:grid;grid-template-columns:minmax(340px,440px) minmax(0,1fr);gap:48px;align-items:start}
+.compose>section{padding:0 0 24px;margin:0 0 24px;border-bottom:1px solid var(--rule)}.compose>section:last-child{border:0}
+.chain{display:flex;gap:14px;justify-content:space-between;align-items:center;padding:10px 12px;margin:0 -12px;border-radius:8px;cursor:pointer}
+.chain:hover{background:#e9edf6}.chain.on{background:var(--blue-soft)}
+.chain b{font-weight:600;display:block}.chain span{font-size:13px;color:var(--ink2);display:block;line-height:1.35}
+.step{display:flex;align-items:center;flex:none;border:1px solid var(--rule);border-radius:6px;background:var(--surface);overflow:hidden}
+.chain.on .step{border-color:var(--blue)}
+.step button{border:0;background:none;width:28px;height:30px;font-size:17px;cursor:pointer;color:var(--ink2)}.step button:hover{background:var(--rule2)}
+.step input{border:0;width:38px;text-align:center;padding:0;font-weight:600;-moz-appearance:textfield;border-radius:0;background:none}
+.step input::-webkit-outer-spin-button,.step input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+.plan{position:sticky;top:70px}
+.say{font:500 22px/1.3 var(--display);letter-spacing:.1px;margin:0 0 16px;max-width:52ch}
+.say em{font-style:normal;color:var(--blue)}
+.tlwrap{position:relative;background:var(--surface);border:1px solid var(--rule);border-radius:10px;padding:10px 12px 8px;min-height:120px}
+canvas{display:block;width:100%}
+.tip{position:absolute;pointer-events:none;background:var(--ink);color:#fff;font-size:12.5px;padding:6px 9px;border-radius:5px;max-width:340px;display:none;z-index:5;line-height:1.35}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:12.5px;color:var(--ink2);margin:8px 0 0}
+.legend i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px}
+.actions{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:16px 0}
+.prog{height:5px;background:var(--rule);border-radius:3px;overflow:hidden;margin:10px 0}.prog>i{display:block;height:100%;background:var(--blue);width:0;transition:width .3s}
+.evrow{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--rule2);font-size:13.5px}
+.evrow time{font:12px var(--mono);color:var(--ink2);flex:none}
+.alertTag{font-size:11.5px;font-weight:600;background:var(--ink);color:#fff;border-radius:3px;padding:0 6px}
+#toast{position:fixed;left:24px;bottom:22px;background:var(--ink);color:#fff;border-radius:7px;padding:10px 16px;font-size:14px;display:none;z-index:50;max-width:520px}
+#toast.bad{background:var(--bad)}
+
+/* receivers */
+.rcv{display:grid;grid-template-columns:230px 1fr;gap:10px 40px;padding:24px 0;border-bottom:1px solid var(--rule)}
+.rcv:first-of-type{padding-top:0}
+.rcv .meta p{margin:4px 0 0;font-size:13.5px;color:var(--ink2)}
+.sw{display:inline-flex;gap:8px;align-items:center;font-size:14px;margin-top:10px;cursor:pointer}
+.way{display:grid;grid-template-columns:90px 1fr;gap:6px 14px;align-items:start}.way+.way{margin-top:16px}
+.way>b{font:600 15px var(--display);padding-top:26px}
+/* devices */
+.dsplit{display:grid;grid-template-columns:290px 1fr;gap:40px;align-items:start}
+.dlist{max-height:74vh;overflow:auto;position:sticky;top:70px;padding-right:6px}
+.dlist h4{margin:16px 0 4px;font:600 13px var(--body);color:var(--ink2)}.dlist h4:first-child{margin-top:0}
+.dlist button{display:block;width:100%;text-align:left;border:0;background:none;padding:7px 10px;border-radius:6px;cursor:pointer;font:inherit}
+.dlist button:hover{background:#e9edf6}.dlist button.on{background:var(--blue-soft);font-weight:600}
+.dlist small{color:var(--ink2);font-weight:400;display:block;font-size:12px}
+.evtpl{padding:16px 0;border-bottom:1px solid var(--rule)}
+/* custom: genuine sequence */
+.flow{counter-reset:s;border-left:2px solid var(--rule);margin-left:14px;padding-left:34px;max-width:980px}
+.flow>section{position:relative;padding-bottom:30px}
+.flow>section::before{counter-increment:s;content:counter(s);position:absolute;left:-53px;top:0;width:34px;height:34px;border-radius:50%;background:var(--ink);color:#fff;display:grid;place-items:center;font:600 16px var(--display)}
+.cap{border:1.5px dashed #aab3c8;border-radius:10px;padding:22px;background:var(--surface);margin-bottom:12px}
+footer.foot{display:flex;align-items:center;gap:16px;max-width:1560px;margin:0 auto;padding:22px 28px 36px;border-top:1px solid var(--rule);color:var(--ink2);font-size:13px}footer.foot img{height:64px;width:auto}
+@media(max-width:1000px){.run,.dsplit,.rcv{grid-template-columns:1fr}.plan,.dlist{position:static}.top{padding:0 14px;gap:14px}main{padding:22px 14px 60px}h1{font-size:30px}.way{grid-template-columns:1fr}.way>b{padding:0}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head><body>
+<header class="top">
+  <div class="brand"><img src="/mark.png" alt="AIHACKYOU" height="40">SecGen</div>
+  <nav class="tabs" id="nav"></nav>
+  <div class="stat"><span class="dot" id="sdot"></span><span id="hstat">Ready</span></div>
+</header>
+<main>
+<section class="pg" id="t-run"></section><section class="pg" id="t-targets"></section><section class="pg" id="t-devices"></section>
+<section class="pg" id="t-custom"></section><section class="pg" id="t-pcap"></section><section class="pg" id="t-assets"></section>
+</main>
+<footer class="foot"><img src="/logo.png" alt="AIHACKYOU.COM"><span>SecGen was developed by Ricardo Riveira to help test Fortinet SOC products. It is an independent tool and not an official Fortinet product.</span></footer>
+<div id="toast"></div>
+<script>
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+async function api(p,body){const r=await fetch(p,body===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+ const ct=r.headers.get('content-type')||'';const d=ct.includes('json')?await r.json():await r.text();if(!r.ok)throw new Error(d.error||r.statusText);return d}
+let tt;function toast(m,bad){const t=$('#toast');t.textContent=m;t.className=bad?'bad':'';t.style.display='block';clearTimeout(tt);tt=setTimeout(()=>t.style.display='none',bad?7000:3200)}
+const TABS=[['run','Run'],['targets','Receivers'],['devices','Devices'],['custom','Custom device'],['pcap','NDR pcap'],['assets','Lab data']];
+$('#nav').innerHTML=TABS.map(([k,n])=>`<button data-k="${k}">${n}</button>`).join('');
+function tab(k){$$('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.k===k));$$('section.pg').forEach(s=>s.classList.toggle('on',s.id==='t-'+k));location.hash=k;if(k==='run')setTimeout(drawTL,0)}
+$$('#nav button').forEach(b=>b.onclick=()=>tab(b.dataset.k));
+let S={},cur={dev:null},ST={};
+const logTargets=()=>S.targets.filter(t=>t.type!=='fortisoar');
+const sevName={low:'Low',medium:'Medium',high:'High',critical:'Critical'};
+
+async function load(){S=await api('/api/state');
+ if(!ST.init){ST={init:1,scn:{},streams:{},ov:{},glob:{mode:'auto',targets:logTargets().filter(t=>t.enabled).map(t=>t.id)},opt:{noise:300,window:60,rate:50,preset:'Light'},soar:{enabled:true,target:''},seed:Math.floor(Math.random()*1e6),plan:null,sent:-1,total:0}}
+ drawRun();drawTargets();drawDevices();drawCustom();drawPcap();drawAssets();tab(location.hash.slice(1)||'run');poll()}
+
+/* =============================== RUN =============================== */
+const PRESETS={Light:{noise:300,window:60,rate:50},Typical:{noise:2000,window:120,rate:200},Heavy:{noise:20000,window:240,rate:1500}};
+function drawRun(){
+ const soarT=S.targets.filter(t=>t.type==='fortisoar'),lt=logTargets();if(!ST.soar.target&&soarT[0])ST.soar.target=soarT[0].id;
+ $('#t-run').innerHTML=`<h1>Run</h1><p class="lead">Choose the attacks to simulate, how much normal traffic to mix in and where to send it. The plan on the right shows exactly what will be sent, and fills in as events go out.</p>
+ <div class="run"><div class="compose">
+  <section><h2>Attacks to simulate</h2><p class="sub">Click an attack to include it. Use the counter to run it more than once, each time with different users and hosts.</p>
+   ${S.scenarios.map(s=>`<div class="chain ${ST.scn[s.id]?'on':''}" data-id="${s.id}"><div><b>${esc(s.name)}</b><span>${esc(s.desc)}</span></div>
+    <div class="step"><button data-d="-1" aria-label="Fewer">&minus;</button><input type=number min=0 value="${ST.scn[s.id]||0}" aria-label="Number of ${esc(s.name)} runs"><button data-d="1" aria-label="More">+</button></div></div>`).join('')}
+   <div class="row" style="margin-top:8px"><button class="btn quiet" id="allOne">Include every attack once</button><button class="btn quiet" id="clrSc">Clear</button></div></section>
+  <section><h2>Normal traffic and speed</h2><p class="sub">Everyday events are mixed in so the attacks are not the only thing in the logs.</p>
+   <div class="seg" id="presets">${Object.keys(PRESETS).map(k=>`<button data-p="${k}" class="${ST.opt.preset===k?'on':''}">${k}</button>`).join('')}</div>
+   <div class="row" style="margin-top:14px"><label class="f">Everyday events<input type=number id="o-noise" min=0 value="${ST.opt.noise}" style="width:110px"></label>
+    <label class="f">Spread over the last (minutes)<input type=number id="o-win" min=1 value="${ST.opt.window}" style="width:110px"></label>
+    <label class="f">Send speed (events per second)<input type=number id="o-rate" min=1 value="${ST.opt.rate}" style="width:110px"></label></div>
+   <p class="sub" style="margin-top:8px">Timestamps are spread across that window ending now. Use a longer window to fill in past hours.</p></section>
+  <section><h2>Where to send it</h2>
+   <div class="chips" id="rcvChips">${lt.map(t=>`<label class="chip ${t.enabled?'':'off'}"><input type=checkbox value="${t.id}" ${ST.glob.targets.includes(t.id)&&t.enabled?'checked':''} ${t.enabled?'':'disabled'}>${esc(t.name)} <small>${esc(t.host)}</small></label>`).join('')}</div>
+   <p class="sub" style="margin-top:8px">Change addresses and ports on the Receivers tab.</p>
+   <div class="row"><label class="f">Delivery method<span class="seg" id="mode">${[['auto','Each device\'s default'],['syslog','Syslog'],['api','API']].map(([k,n])=>`<button data-m="${k}" class="${ST.glob.mode===k?'on':''}">${n}</button>`).join('')}</span></label></div>
+   ${soarT.length?`<div class="row"><label class="chip" style="margin-top:6px"><input type=checkbox id="soarOn" ${ST.soar.enabled?'checked':''}>Also open alerts in FortiSOAR <small>${soarT.map(t=>esc(t.host)).join(', ')}</small></label>
+    ${soarT.length>1?`<label class="f">FortiSOAR<select id="soarT">${soarT.map(t=>`<option value="${t.id}" ${ST.soar.target==t.id?'selected':''}>${esc(t.name)}</option>`).join('')}</select></label>`:''}</div>`:''}</section>
+  <section><details><summary>Per-device settings</summary><p class="sub">Add extra events for one technology, or override the delivery method and receivers just for it.</p>
+   <table><tr><th>Device</th><th>Extra events</th><th>Delivery</th>${lt.length>1?'<th>Receivers</th>':''}</tr>
+   ${Object.values(S.devices).map(d=>{const o=ST.ov[d.id]||{};return `<tr><td>${esc(d.vendor)} <b>${esc(d.product)}</b>${d.builtin?'':' <span class="mut small">(custom)</span>'}</td>
+    <td><input type=number min=0 style="width:76px" data-q="${d.id}" value="${ST.streams[d.id]||0}"></td>
+    <td><select data-m2="${d.id}">${[['','Same as above'],['syslog','Syslog'],['api','API'],['both','Both']].map(([v,n])=>`<option value="${v}" ${(o.mode||'')===v?'selected':''}>${n}</option>`).join('')}</select></td>
+    ${lt.length>1?`<td>${lt.map(t=>`<label style="margin-right:10px;white-space:nowrap"><input type=checkbox data-r="${d.id}|${t.id}" ${(o.targets||ST.glob.targets).includes(t.id)?'checked':''}> ${esc(t.name)}</label>`).join('')}</td>`:''}</tr>`}).join('')}</table></details></section>
+ </div>
+ <div class="plan"><p class="say" id="say">Planning&hellip;</p>
+  <div class="tlwrap"><canvas id="tl"></canvas><div class="tip" id="tip"></div></div>
+  <div class="legend"><span><i style="background:var(--low)"></i>Low</span><span><i style="background:var(--med)"></i>Medium</span><span><i style="background:var(--high)"></i>High</span><span><i style="background:var(--crit)"></i>Critical</span><span>&#9670; creates a FortiSOAR alert</span></div>
+  <div class="actions"><button class="btn main" id="go">Send events</button><button class="btn" id="pause" style="display:none">Pause</button><button class="btn" id="resume" style="display:none">Resume</button><button class="btn warn" id="stop" style="display:none">Stop</button>
+   <button class="btn" id="prevBtn">Show sample logs</button><button class="btn" id="expBtn">Download as file</button><button class="btn quiet" id="shuf">Shuffle plan</button></div>
+  <div id="job"></div><div id="prev"></div></div></div>`;
+ wireRun();schedulePlan()}
+function wireRun(){
+ const setN=(id,n)=>{n=Math.max(0,n|0);ST.scn[id]=n;const row=$(`.chain[data-id="${id}"]`);row.classList.toggle('on',n>0);row.querySelector('input').value=n;schedulePlan()};
+ $$('.chain').forEach(r=>{const id=r.dataset.id;
+  r.onclick=e=>{if(e.target.closest('.step'))return;setN(id,ST.scn[id]?0:1)};
+  r.querySelectorAll('button').forEach(b=>b.onclick=()=>setN(id,(ST.scn[id]||0)+ +b.dataset.d));
+  r.querySelector('input').oninput=e=>setN(id,+e.target.value||0)});
+ $('#allOne').onclick=()=>S.scenarios.forEach(s=>setN(s.id,1));$('#clrSc').onclick=()=>S.scenarios.forEach(s=>setN(s.id,0));
+ const rd=()=>{ST.opt.noise=+$('#o-noise').value||0;ST.opt.window=Math.max(1,+$('#o-win').value||60);ST.opt.rate=Math.max(1,+$('#o-rate').value||50);
+  ST.opt.preset=Object.keys(PRESETS).find(k=>PRESETS[k].noise==ST.opt.noise&&PRESETS[k].window==ST.opt.window&&PRESETS[k].rate==ST.opt.rate)||'';
+  $$('#presets button').forEach(b=>b.classList.toggle('on',b.dataset.p===ST.opt.preset));schedulePlan()};
+ ['#o-noise','#o-win','#o-rate'].forEach(s=>$(s).oninput=rd);
+ $$('#presets button').forEach(b=>b.onclick=()=>{const p=PRESETS[b.dataset.p];$('#o-noise').value=p.noise;$('#o-win').value=p.window;$('#o-rate').value=p.rate;rd()});
+ $$('#rcvChips input').forEach(i=>i.onchange=()=>{ST.glob.targets=$$('#rcvChips input:checked').map(x=>x.value);schedulePlan()});
+ $$('#mode button').forEach(b=>b.onclick=()=>{ST.glob.mode=b.dataset.m;$$('#mode button').forEach(x=>x.classList.toggle('on',x===b))});
+ if($('#soarOn'))$('#soarOn').onchange=e=>{ST.soar.enabled=e.target.checked;schedulePlan()};if($('#soarT'))$('#soarT').onchange=e=>ST.soar.target=e.target.value;
+ $$('[data-q]').forEach(i=>i.oninput=()=>{ST.streams[i.dataset.q]=+i.value||0;schedulePlan()});
+ $$('[data-m2]').forEach(s=>s.onchange=()=>{(ST.ov[s.dataset.m2]=ST.ov[s.dataset.m2]||{}).mode=s.value});
+ $$('[data-r]').forEach(c=>c.onchange=()=>{const[d]=c.dataset.r.split('|');const o=ST.ov[d]=ST.ov[d]||{};o.targets=$$(`[data-r^="${d}|"]:checked`).map(x=>x.dataset.r.split('|')[1])});
+ $('#go').onclick=run;$('#pause').onclick=()=>ctl('pause');$('#resume').onclick=()=>ctl('resume');$('#stop').onclick=()=>ctl('stop');
+ $('#prevBtn').onclick=samples;$('#expBtn').onclick=exp;$('#shuf').onclick=()=>{ST.seed=Math.floor(Math.random()*1e6);schedulePlan()};
+ const cv=$('#tl');cv.onmousemove=hover;cv.onmouseleave=()=>$('#tip').style.display='none'}
+function jobSpec(tl){const job={scenarios:Object.fromEntries(Object.entries(ST.scn).filter(([k,v])=>v>0)),streams:Object.fromEntries(Object.entries(ST.streams).filter(([k,v])=>v>0)),
+ noise:ST.opt.noise,window_minutes:ST.opt.window,rate:ST.opt.rate,routes:{},soar:{enabled:ST.soar.enabled,target:ST.soar.target},seed:ST.seed};
+ for(const d of Object.values(S.devices)){const o=ST.ov[d.id]||{};job.routes[d.id]={mode:o.mode||(ST.glob.mode==='auto'?'':ST.glob.mode),targets:o.targets||ST.glob.targets}}
+ if(tl)job.timeline=true;return job}
+let pt0;function schedulePlan(){clearTimeout(pt0);$('#say').textContent='Planning\u2026';pt0=setTimeout(async()=>{
+ try{const j=jobSpec(true);if(!j.noise&&!Object.keys(j.scenarios).length&&!Object.keys(j.streams).length){ST.plan={total:0,events:[]};ST.sent=-1;say();drawTL();return}
+  ST.plan=await api('/api/preview',{job:j,n:0});ST.sent=-1;say();drawTL()}catch(e){$('#say').textContent=e.message}},350)}
+function say(){const p=ST.plan,el=$('#say');if(!p||!p.total){el.innerHTML='Nothing is planned yet. Pick an attack, or add some everyday events.';return}
+ const secs=Math.max(1,Math.round(p.total/ST.opt.rate)),dur=secs<90?secs+' seconds':Math.round(secs/60)+' minutes';
+ el.innerHTML=`This run sends <em>${p.total.toLocaleString()} events</em> in about ${dur}`+(ST.soar.enabled&&p.alerts?`, and <em>${p.alerts} of them also open alerts</em> in FortiSOAR.`:'.')}
+async function run(){const j=jobSpec(false);if(!j.noise&&!Object.keys(j.scenarios).length&&!Object.keys(j.streams).length)return toast('Pick an attack or add everyday events first',1);
+ if(!j.routes||!ST.glob.targets.length&&!ST.soar.enabled)return toast('Select at least one receiver',1);
+ try{await api('/api/run',{job:j});toast('Sending started');poll()}catch(e){toast(e.message,1)}}
+async function ctl(a){try{await api('/api/job/'+a,{});poll()}catch(e){toast(e.message,1)}}
+async function samples(){const b=$('#prev');b.innerHTML='<p class="mut">Loading&hellip;</p>';try{const r=await api('/api/preview',{job:jobSpec(false),n:30});
+ b.innerHTML=r.events.length?`<h2 style="margin-top:20px">Sample logs</h2><p class="sub">The first ${r.events.length} of ${r.total.toLocaleString()} events, exactly as they would be sent. Click a row to see the raw log.</p>`+r.events.map(e=>`<details><summary class="evrow" style="list-style:none"><time>${e.ts.slice(11,19)}</time><span class="sev ${e.severity}"></span><span><b>${esc(e.device)}</b> ${esc(e.event)}</span>${e.alert?'<span class="alertTag">alert</span>':''}<span class="mut small">${esc(e.title)}</span></summary><pre>${esc(e.wire)}</pre></details>`).join(''):'<p class="mut">Nothing to show yet.</p>'}catch(e){b.innerHTML='';toast(e.message,1)}}
+async function exp(){try{const t=await api('/api/export',{job:jobSpec(false)});const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:'text/plain'}));a.download='secgen-events.log';a.click()}catch(e){toast(e.message,1)}}
+
+/* ---- timeline ---- */
+let HIT=[];const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+function lanes(p){const names={stream:'Extra device events',noise:'Everyday events'};S.scenarios.forEach(s=>names[s.id]=s.name);
+ const seen=[...new Set(p.events.map(e=>e[1]))];const order=[...S.scenarios.map(s=>s.id),'stream','noise'].filter(k=>seen.includes(k));return order.map(k=>({id:k,name:names[k]}))}
+function drawTL(){const cv=$('#tl');if(!cv||!cv.offsetParent)return;const p=ST.plan,dpr=window.devicePixelRatio||1,W=cv.parentElement.clientWidth-24;
+ if(!p||!p.events||!p.events.length){cv.style.height='90px';cv.width=W*dpr;cv.height=90*dpr;const c=cv.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,W,90);c.fillStyle=css('--ink2');c.font='14px '+css('--body');c.fillText('The timeline of your run will appear here.',4,48);HIT=[];return}
+ const L=lanes(p),LH=30,top=26,left=Math.min(190,W*.3),H=top+L.length*LH+6;cv.style.height=H+'px';cv.width=W*dpr;cv.height=H*dpr;const c=cv.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,W,H);
+ const t0=p.t0,t1=Math.max(p.t1,t0+60),X=t=>left+(t-t0)/(t1-t0)*(W-left-8);
+ c.font='12px '+css('--body');c.textBaseline='middle';c.fillStyle=css('--ink2');c.strokeStyle=css('--rule2');c.lineWidth=1;
+ for(let i=0;i<=4;i++){const t=t0+(t1-t0)*i/4,x=Math.round(X(t))+.5;c.beginPath();c.moveTo(x,top-6);c.lineTo(x,H-4);c.stroke();const d=new Date(t*1000),s=String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');c.textAlign=i==4?'right':(i==0?'left':'center');c.fillText(s,x,10)}
+ L.forEach((l,i)=>{const y=top+i*LH+LH/2;c.textAlign='left';c.fillStyle=css('--ink');c.fillText(l.name.length>26?l.name.slice(0,25)+'\u2026':l.name,0,y);c.strokeStyle=css('--rule');c.beginPath();c.moveTo(left,y+LH/2-.5);c.lineTo(W,y+LH/2-.5);c.stroke()});
+ const col={low:css('--low'),medium:css('--med'),high:css('--high'),critical:css('--crit')},lane=Object.fromEntries(L.map((l,i)=>[l.id,i]));HIT=[];
+ const done=ST.sent>=0?Math.floor(ST.sent/(p.step||1)):p.events.length;
+ p.events.forEach((e,idx)=>{const x=X(e[0]),y=top+lane[e[1]]*LH+LH/2;c.globalAlpha=idx<done?1:.28;c.fillStyle=col[e[2]]||col.low;
+  if(e[3]){c.beginPath();c.moveTo(x,y-7);c.lineTo(x+5,y);c.lineTo(x,y+7);c.lineTo(x-5,y);c.closePath();c.fill();c.strokeStyle=css('--ink');c.lineWidth=1;c.stroke()}else c.fillRect(x-1,y-6,2,12);
+  HIT.push([x,y,e])});c.globalAlpha=1}
+function hover(ev){const r=ev.target.getBoundingClientRect(),x=ev.clientX-r.left,y=ev.clientY-r.top;let best=null,bd=64;
+ for(const h of HIT){const dx=h[0]-x,dy=h[1]-y,d=dx*dx+dy*dy;if(d<bd){bd=d;best=h}}const tip=$('#tip');
+ if(!best){tip.style.display='none';return}const e=best[2],d=new Date(e[0]*1000);
+ tip.innerHTML=`<b>${esc(e[6])}</b><br>${esc(e[4])}, ${esc(e[5])}<br>${d.toLocaleTimeString()} &middot; ${sevName[e[2]]||e[2]}${e[3]?' &middot; FortiSOAR alert':''}`;
+ tip.style.display='block';const w=tip.offsetWidth;tip.style.left=Math.min(Math.max(0,best[0]+12-w/2+12),r.width-w+12)+'px';tip.style.top=(best[1]+34)+'px'}
+window.addEventListener('resize',()=>drawTL());
+
+/* ---- job polling ---- */
+let jt=null;async function poll(){clearTimeout(jt);let s;try{s=await api('/api/job')}catch(e){return}
+ const live=['running','paused','starting'].includes(s.status);$('#sdot').className='dot'+(live?' live':'');
+ $('#hstat').textContent=s.status==='idle'?'Ready':live?`${s.status==='paused'?'Paused':'Sending'} ${s.sent.toLocaleString()} of ${s.total.toLocaleString()}`:(s.status==='done'?'Finished':s.status[0].toUpperCase()+s.status.slice(1));
+ const b=$('#job');if(!b)return;$('#go').disabled=live;$('#pause').style.display=live&&s.status!=='paused'?'':'none';$('#resume').style.display=s.status==='paused'?'':'none';$('#stop').style.display=live?'':'none';
+ if(s.status==='idle'){b.innerHTML='';ST.sent=-1}else{ST.sent=live||s.status!=='idle'?s.sent:-1;const pc=s.total?Math.round(100*s.sent/s.total):0;
+  b.innerHTML=`<div class="prog"><i style="width:${pc}%"></i></div><p style="margin:0 0 6px"><b>${s.status==='done'?'Finished.':s.status==='stopped'?'Stopped.':s.status==='error'?'Something went wrong.':live?(s.status==='paused'?'Paused.':'Sending.'):''}</b> ${s.sent.toLocaleString()} of ${s.total.toLocaleString()} events sent at ${s.rate} per second${s.soar?`, ${s.soar} FortiSOAR alerts opened`:''}. <span class="${s.failed?'bad':'ok'}">${s.failed} failed.</span></p>
+  <div class="small mut">${Object.entries(s.by_target).map(([k,v])=>`${esc((S.targets.find(t=>t.id===k)||{name:k}).name)}: ${v.ok.toLocaleString()} delivered${v.fail?`, <span class=bad>${v.fail} failed</span>`:''}`).join('<br>')}</div>
+  ${s.errors.length?`<pre style="margin-top:8px">${esc(s.errors.join('\n'))}</pre><p class="small mut">If every request to a receiver fails, check its address, port and credentials on the Receivers tab.</p>`:''}`}
+ drawTL();if(live)jt=setTimeout(poll,900)}
+
+/* =============================== RECEIVERS =============================== */
+const BLURB={fortisiem:'Receives logs by syslog. Parsers recognize the Fortinet and third-party formats.',fortianalyzer:'Receives logs by syslog. Generic syslog input may need to be enabled on your version.',fortisoar:'Receives alerts through its REST API. Alerts are created for the key steps of each attack.'};
+function drawTargets(){
+ $('#t-targets').innerHTML=`<h1>Receivers</h1><p class="lead">Tell SecGen where your FortiSIEM, FortiAnalyzer and FortiSOAR are. Events can go out by syslog, by API, or both.</p>`+
+ S.targets.map((t,i)=>`<div class="rcv" data-i="${i}"><div class="meta"><h2>${esc(t.name)}</h2><p>${BLURB[t.type]||''}</p>
+  <label class="sw"><input type=checkbox data-f="enabled" ${t.enabled?'checked':''}> Use this receiver</label></div>
+  <div><div class="row"><label class="f">Name<input data-f="name" value="${esc(t.name)}" style="width:200px"></label><label class="f">IP address or host name<input data-f="host" value="${esc(t.host)}" style="width:240px"></label></div>
+  <div class="way" style="margin-top:16px"><b>Syslog</b><div><div class="row"><label class="f">Protocol<select data-f="syslog.proto">${['udp','tcp','tls'].map(x=>`<option ${t.syslog.proto==x?'selected':''}>${x}</option>`).join('')}</select></label>
+   <label class="f">Port<input type=number data-f="syslog.port" value="${t.syslog.port}" style="width:100px"></label><button class="btn" onclick="testT(${i},'syslog')">Send a test line</button></div></div></div>
+  <div class="way"><b>API</b><div><div class="row"><label class="f">Scheme<select data-f="api.scheme">${['https','http'].map(x=>`<option ${t.api.scheme==x?'selected':''}>${x}</option>`).join('')}</select></label>
+   <label class="f">Port<input type=number data-f="api.port" value="${t.api.port}" style="width:100px"></label><label class="f">Path<input data-f="api.path" value="${esc(t.api.path)}" style="width:210px"></label></div>
+   <div class="row"><label class="f">Auth header<input data-f="api.auth_header" value="${esc(t.api.auth_header)}" style="width:150px"></label><label class="f">Token or key<input type=password data-f="api.auth_value" value="${esc(t.api.auth_value)}" style="width:290px" autocomplete="off"></label>
+   <label class="chip" style="margin-bottom:1px"><input type=checkbox data-f="api.verify" ${t.api.verify?'checked':''}>Verify TLS certificate</label><button class="btn" onclick="testT(${i},'api')">Test connection</button></div>
+   ${t.type==='fortisoar'?`<label class="f" style="margin-top:12px">Alert body. Available fields: title, description, severity, src_ip, dst_ip, category, scenario, mitre, device, user, host, raw<textarea data-f="api.body" rows=4>${esc(t.api.body)}</textarea></label>`:''}</div></div>
+  <div id="tt${i}" class="small" style="margin-top:10px"></div>${S.targets.length>1?`<button class="btn quiet warn" onclick="delT(${i})" style="margin-top:6px">Remove this receiver</button>`:''}</div></div>`).join('')+
+ `<div class="row" style="margin-top:26px"><button class="btn main" onclick="saveT()">Save receivers</button><label class="f" style="flex-direction:row;align-items:center;gap:8px">Add another<select id="nt">${[['fortisiem','FortiSIEM'],['fortianalyzer','FortiAnalyzer'],['fortisoar','FortiSOAR']].map(([k,n])=>`<option value="${k}">${n}</option>`).join('')}</select><button class="btn" onclick="addT()">Add</button></label></div>`}
+function readT(){$$('#t-targets .rcv').forEach(c=>{const t=S.targets[+c.dataset.i];c.querySelectorAll('[data-f]').forEach(e=>{const p=e.dataset.f.split('.');let o=t;while(p.length>1)o=o[p.shift()];o[p[0]]=e.type==='checkbox'?e.checked:(e.type==='number'?+e.value:e.value)})})}
+async function saveT(){readT();await api('/api/targets',{targets:S.targets});ST.glob.targets=logTargets().filter(t=>t.enabled).map(t=>t.id);toast('Receivers saved');drawRun();drawTargets()}
+function addT(){readT();const ty=$('#nt').value;S.targets.push({id:ty+'_'+Date.now()%100000,name:$('#nt').selectedOptions[0].text+' (extra)',type:ty,enabled:true,host:'192.168.1.50',syslog:{proto:'udp',port:514,tls_verify:false},api:{scheme:'https',port:443,path:'/api/events',auth_header:'Authorization',auth_value:'',verify:false,body:''}});drawTargets()}
+function delT(i){readT();S.targets.splice(i,1);drawTargets()}
+async function testT(i,kind){readT();const el=$('#tt'+i);el.className='small mut';el.textContent='Testing\u2026';try{const r=await api('/api/targets/test',{targets:S.targets,id:S.targets[i].id,kind});el.className='small '+(r.ok?'ok':'bad');el.textContent=r.msg}catch(e){el.className='small bad';el.textContent=e.message}}
+
+/* =============================== DEVICES =============================== */
+function drawDevices(){const ds=Object.values(S.devices),cats=[...new Set(ds.map(d=>d.category||'Other'))];
+ $('#t-devices').innerHTML=`<h1>Devices</h1><p class="lead">Every technology SecGen can imitate. Open one to read or change the log template for each event it can produce.</p>
+ <div class="dsplit"><div class="dlist">${cats.map(c=>`<h4>${esc(c)}</h4>`+ds.filter(d=>(d.category||'Other')===c).map(d=>`<button data-d="${d.id}" class="${cur.dev===d.id?'on':''}">${esc(d.product)}<small>${esc(d.vendor)}, ${d.fmt}${d.builtin?'':', custom'}</small></button>`).join('')).join('')}</div>
+ <div id="dv"><p class="mut">Choose a device on the left.</p></div></div>`;
+ $$('#t-devices [data-d]').forEach(e=>e.onclick=()=>{cur.dev=e.dataset.d;$$('#t-devices [data-d]').forEach(x=>x.classList.toggle('on',x===e));showDev()});if(cur.dev)showDev()}
+async function showDev(){const d=await api('/api/device?id='+encodeURIComponent(cur.dev));
+ $('#dv').innerHTML=`<h2 style="font-size:24px">${esc(d.vendor)} ${esc(d.product)}</h2><p class="sub">Log format: ${d.fmt}. Use placeholders such as {{src_ip}}, {{user}}, {{host}}, {{domain}}, {{ts_iso}}, {{int:1-100}}, {{choice:a|b}}. Anything unknown is filled with a realistic value.${d.builtin?' Your edits are saved separately and can be reset.':''}</p>
+ ${d.builtin?'':`<button class="btn warn" onclick="delDev('${d.id}')">Delete this custom device</button>`}
+ ${d.events.map((e,i)=>`<div class="evtpl"><div style="display:flex;align-items:center;gap:6px;margin-bottom:6px"><span class="sev ${e.sev}"></span><b>${esc(e.name)}</b><span class="mut small">${sevName[e.sev]||e.sev}${e.edited?', edited':''}</span></div><textarea rows=4 id="tp${i}">${esc(e.template)}</textarea>
+ <div class="row"><button class="btn" onclick="rend(${i},'${e.name}')">Show a sample</button>${d.builtin?`<button class="btn" onclick="saveTp(${i},'${e.name}')">Save my edit</button><button class="btn quiet" onclick="resetTp('${e.name}')">Reset to original</button>`:`<button class="btn quiet warn" onclick="delEv('${e.name}')">Delete event</button>`}</div><pre id="rs${i}" style="display:none"></pre></div>`).join('')}`}
+async function rend(i,ev){const r=await api('/api/render',{dev:cur.dev,event:ev,template:$('#tp'+i).value});const p=$('#rs'+i);p.style.display='block';p.textContent=r.out}
+async function saveTp(i,ev){await api('/api/override',{dev:cur.dev,event:ev,template:$('#tp'+i).value});toast('Saved');S=await api('/api/state');showDev()}
+async function resetTp(ev){await api('/api/override',{dev:cur.dev,event:ev,reset:true});toast('Reset to the original template');S=await api('/api/state');showDev()}
+async function delDev(id){if(!confirm('Delete this custom device and all its events?'))return;await api('/api/custom/delete',{id});cur.dev=null;await load()}
+async function delEv(ev){await api('/api/custom/delete',{id:cur.dev,event:ev});await load();tab('devices')}
+
+/* =============================== CUSTOM DEVICE =============================== */
+function drawCustom(){const cu=Object.values(S.devices).filter(d=>!d.builtin);
+ $('#t-custom').innerHTML=`<h1>Custom device</h1><p class="lead">Teach SecGen a new product. Paste one real log line and it will turn the changing parts (times, addresses, users) into a template you can review.</p>
+ <div class="flow"><section><h2>Name the device</h2><p class="sub">Use the same vendor and model again to add more events to the same device.</p><div class="row"><label class="f">Vendor<input id="c-v" placeholder="Sophos" style="width:170px"></label><label class="f">Model or application<input id="c-p" placeholder="XG Firewall" style="width:210px"></label>
+  <label class="f">Group<input id="c-cat" value="Custom" style="width:120px"></label><label class="f">How it is delivered<select id="c-lt"><option value="syslog">Syslog</option><option value="api">API (HTTP POST)</option></select></label>
+  <label class="f">Log format<select id="c-fmt">${[['auto','Detect automatically'],['kv','key=value'],['json','JSON'],['cef','CEF'],['csv','CSV'],['text','Plain text']].map(([k,n])=>`<option value="${k}">${n}</option>`).join('')}</select></label></div></section>
+ <section><h2>Paste an example log</h2><p class="sub">One line is enough. Include the syslog header if the device sends one.</p><textarea id="c-s" rows=4 placeholder='&lt;134&gt;Dec 18 10:01:02 fw01 date=2026-12-18 time=10:01:02 srcip=10.1.1.5 dstip=8.8.8.8 user=bob action=allow'></textarea><div class="row"><button class="btn main" onclick="anaC()">Build template</button></div></section>
+ <section id="c-out" style="display:none"><h2>Review and save</h2><p class="sub">Parts that SecGen will randomize are shown as {{placeholders}}. Edit the text freely.</p><div class="row"><label class="f">Event name<input id="c-ev" placeholder="login_failed" style="width:190px"></label><label class="f">Severity<select id="c-sev">${['low','medium','high','critical'].map(x=>`<option value="${x}" ${x=='medium'?'selected':''}>${sevName[x]}</option>`).join('')}</select></label>
+  <label class="chip"><input type=checkbox id="c-ben" checked>Use as everyday traffic</label></div><textarea id="c-t" rows=5 style="margin-top:12px"></textarea><div id="c-rep" class="small mut" style="margin:8px 0"></div>
+  <div class="row"><button class="btn" onclick="rendC()">Show a sample</button><button class="btn main" onclick="saveC()">Save event</button></div><pre id="c-r" style="display:none"></pre></section></div>
+ <h2 style="margin-top:10px">Your custom devices</h2>${cu.length?cu.map(d=>`<div class="evrow"><span><b>${esc(d.vendor)} ${esc(d.product)}</b></span><span class="mut small">${d.mode}, ${d.events.map(e=>e.name).join(', ')}</span><button class="btn quiet" onclick="cur.dev='${d.id}';drawDevices();tab('devices')">Edit templates</button></div>`).join(''):'<p class="mut">None yet. Add your first one above.</p>'}`}
+async function anaC(){const s=$('#c-s').value.trim();if(!s)return toast('Paste an example log first',1);const r=await api('/api/custom/analyze',{sample:s,format:$('#c-fmt').value});$('#c-out').style.display='block';$('#c-t').value=r.template;
+ if($('#c-fmt').value==='auto')$('#c-fmt').value=r.format;$('#c-rep').innerHTML='Detected format: <b>'+r.format+'</b>. Replaced: '+(r.replacements.map(x=>`<code>${esc(x.from)}</code> with ${esc(x.to)}`).join(', ')||'nothing, so edit the template by hand if needed')+'.';$('#c-out').scrollIntoView({behavior:'smooth',block:'nearest'})}
+async function rendC(){const r=await api('/api/render',{template:$('#c-t').value});const p=$('#c-r');p.style.display='block';p.textContent=r.out}
+async function saveC(){const v=$('#c-v').value.trim(),p=$('#c-p').value.trim(),e=$('#c-ev').value.trim().replace(/\s+/g,'_');if(!v||!p||!e)return toast('Enter a vendor, a model and an event name',1);
+ await api('/api/custom/save',{vendor:v,product:p,category:$('#c-cat').value,log_type:$('#c-lt').value,format:$('#c-fmt').value==='auto'?'text':$('#c-fmt').value,tag:'',event:e,sev:$('#c-sev').value,template:$('#c-t').value,benign:$('#c-ben').checked});toast('Saved. The device is now available on the Run tab');await load();tab('custom')}
+
+/* =============================== PCAP =============================== */
+let pj=null;
+function drawPcap(){$('#t-pcap').innerHTML=`<h1>NDR pcap</h1><p class="lead">Create or upload network captures and replay them onto the interface that feeds your FortiNDR Cloud sensor.</p>
+ <div class="note amber">Replay writes packets to a real network interface, so SecGen must run on Linux as root (or with the NET_RAW permission${S.root?'':'; <b>it is not running as root right now</b>'}). Whether a capture raises a detection depends on the sensor's models and baselines. Generated captures contain traffic patterns only, never malware.</div>
+ <div class="flow"><section><h2>Get a capture</h2><div class="cap"><b>Generate one</b><div class="row" style="margin-top:10px"><label class="f">Behavior<select id="g-k">${Object.entries(S.pcap_kinds).map(([k,v])=>`<option value="${k}">${esc(v)}</option>`).join('')}</select></label>
+  <label class="f">Internal host<input id="g-s" value="10.20.1.15" style="width:130px"></label><label class="f">External IP<input id="g-d" value="203.0.113.77" style="width:130px"></label><label class="f">Domain<input id="g-dom" value="cdn-static-sync.test" style="width:190px"></label>
+  <label class="f">Count<input id="g-c" type=number value=0 style="width:80px" title="0 uses the default for this behavior"></label><label class="f">Beacon gap (s)<input id="g-i" type=number value=30 style="width:90px"></label><label class="f">File name<input id="g-n" placeholder="optional" style="width:150px"></label><button class="btn main" onclick="genP()">Generate</button></div></div>
+  <div class="cap"><b>Or upload one</b> <span class="mut small">(.pcap or .pcapng, Ethernet)</span><div class="row" style="margin-top:10px"><input type=file id="up" accept=".pcap,.cap,.pcapng"><button class="btn" onclick="upP()">Upload</button></div></div>
+  <table><tr><th>Capture</th><th>Packets</th><th>Length</th><th>Size</th><th></th></tr>${S.pcaps.map(p=>`<tr><td>${esc(p.name)}</td><td>${p.packets??'-'}</td><td>${p.duration??'-'} s</td><td>${(p.size/1024).toFixed(0)} KB</td><td style="text-align:right"><button class="btn quiet" onclick="$('#r-f').value='${esc(p.name)}';$('#r-f').scrollIntoView({block:'center'})">Use for replay</button><a class="btn quiet" style="text-decoration:none" href="/api/pcap/download?name=${encodeURIComponent(p.name)}">Download</a><button class="btn quiet warn" onclick="delP('${esc(p.name)}')">Delete</button></td></tr>`).join('')||'<tr><td colspan=5 class="mut">No captures yet. Generate or upload one above.</td></tr>'}</table></section>
+ <section><h2>Replay onto the network</h2><p class="sub">Give the VM a second network adapter on the same isolated network as the sensor's monitoring adapter, and turn on promiscuous mode there. If you cannot, set the sensor adapter's MAC address below.</p>
+  <div class="row"><label class="f">Capture<select id="r-f">${S.pcaps.map(p=>`<option>${esc(p.name)}</option>`).join('')}</select></label><label class="f">Interface<select id="r-if">${S.ifaces.map(i=>`<option>${i}</option>`).join('')}</select></label>
+   <label class="f">Speed (0 is as fast as possible)<input id="r-sp" type=number step=0.5 value=1 style="width:120px"></label><label class="f">Repeat (0 is forever)<input id="r-lp" type=number value=1 style="width:100px"></label><label class="f">Packet limit per second<input id="r-pps" type=number value=0 style="width:120px"></label></div>
+  <div class="row"><label class="f">Source MAC (optional)<input id="r-sm" placeholder="aa:bb:cc:dd:ee:ff" style="width:170px"></label><label class="f">Sensor MAC (optional)<input id="r-dm" placeholder="aa:bb:cc:dd:ee:ff" style="width:170px"></label></div>
+  <label class="f" style="margin-top:12px;max-width:520px">Change addresses (one per line: old address, then new)<textarea id="r-ip" rows=2 placeholder="10.20.1.15 10.20.4.88"></textarea></label>
+  <div class="actions"><button class="btn main" onclick="repP()">Start replay</button><button class="btn warn" onclick="stopP()">Stop</button></div><div id="pst" class="small"></div></section></div>`;pollP()}
+async function genP(){try{const r=await api('/api/pcap/generate',{kind:$('#g-k').value,src:$('#g-s').value,dst:$('#g-d').value,domain:$('#g-dom').value,count:+$('#g-c').value,interval:+$('#g-i').value,name:$('#g-n').value});toast('Created '+r.name+' with '+r.packets+' packets');S=await api('/api/state');drawPcap()}catch(e){toast(e.message,1)}}
+async function upP(){const f=$('#up').files[0];if(!f)return toast('Choose a file first',1);const r=await fetch('/api/pcap/upload?name='+encodeURIComponent(f.name),{method:'POST',body:f});const d=await r.json();if(!r.ok)return toast(d.error,1);toast('Uploaded');S=await api('/api/state');drawPcap()}
+async function delP(n){await api('/api/pcap/delete',{name:n});S=await api('/api/state');drawPcap()}
+async function repP(){try{await api('/api/pcap/replay',{name:$('#r-f').value,iface:$('#r-if').value,speed:+$('#r-sp').value,loops:+$('#r-lp').value,pps:+$('#r-pps').value,smac:$('#r-sm').value,dmac:$('#r-dm').value,ipmap:$('#r-ip').value});pollP()}catch(e){toast(e.message,1)}}
+async function stopP(){await api('/api/pcap/stop',{});pollP()}
+async function pollP(){clearTimeout(pj);if(!$('#pst'))return;const s=await api('/api/pcap/status');$('#pst').innerHTML=s.status==='idle'?'<span class=mut>No replay is running.</span>':`<b>${s.status[0].toUpperCase()+s.status.slice(1)}.</b> ${s.sent.toLocaleString()} of ${s.total.toLocaleString()} packets, ${(s.bytes/1048576).toFixed(1)} MB, pass ${s.loop}.${s.error?` <span class=bad>${esc(s.error)}</span>`:''}`;
+ if(['running','starting'].includes(s.status))pj=setTimeout(pollP,1000)}
+
+/* =============================== LAB DATA =============================== */
+function drawAssets(){$('#t-assets').innerHTML=`<h1>Lab data</h1><p class="lead">The made-up people, computers, servers, attacker addresses, domains and AI apps that events are built from. Edit the list, then save.</p>
+ <textarea id="as" rows=26 aria-label="Lab data in JSON">${esc(JSON.stringify(S.assets,null,1))}</textarea><div class="row" style="margin-top:12px"><button class="btn main" onclick="saveA()">Save lab data</button><button class="btn" onclick="resetA()">Restore defaults</button></div>`}
+async function saveA(){try{S.assets=JSON.parse($('#as').value)}catch(e){return toast('That is not valid JSON: '+e.message,1)}await api('/api/assets',{assets:S.assets});toast('Lab data saved');schedulePlan()}
+async function resetA(){const r=await api('/api/assets/reset',{});S.assets=r.assets;drawAssets();toast('Defaults restored');schedulePlan()}
+
+load();
+</script></body></html>

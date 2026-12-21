@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+data/*
+!data/pcaps/
+data/pcaps/*
+!data/pcaps/.gitkeep

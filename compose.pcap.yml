@@ -1,0 +1,20 @@
+# SecGen - NDR pcap replay mode (Linux host only).
+# Uses host networking and raw-socket permission so the container can put traffic on a host network
+# interface, for example the second vNIC that feeds a FortiNDR Cloud sensor.
+# 1) Replace aihackyou below.
+# 2) docker compose -f compose.pcap.yml up -d      -> open http://<server-ip>:8088
+# Port 8088 is published by the host network automatically (change it with SECGEN_PORT).
+services:
+  secgen:
+    image: ghcr.io/aihackyou/secgen:latest
+    container_name: secgen
+    restart: unless-stopped
+    network_mode: host
+    cap_add:
+      - NET_RAW
+    environment:
+      SECGEN_PORT: "8088"
+    volumes:
+      - secgen-data:/app/data
+volumes:
+  secgen-data:
