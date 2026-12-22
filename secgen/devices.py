@@ -141,6 +141,49 @@ dev("fortindr", "Fortinet", "FortiNDR Cloud", "NDR", "json", "api", "fortindr-cl
     "obs_suricata": ("medium", '{"type":"observation","observation_type":"suricata","timestamp":"{{ts_iso}}","sensor_id":"sensor-hq-01","src_ip":"{{src_ip}}","src_port":{{src_port}},"dst_ip":"{{dst_ip}}","dst_port":{{dst_port}},"signature":"{{attack}}","signature_id":{{int:2000000-2900000}},"severity":2,"category":"Attempted Administrator Privilege Gain"}'),
 }, ["obs_dns", "obs_dns", "obs_flow", "obs_ssl"])
 
+# Detection events: GET /v1/events?detection_uuid=... returns {"events":[{"rule_uuid":..., "event":{...}}]}. The x509 shape is
+# taken from a live account; the other event types reuse the same envelope with fields chosen to fit (best effort).
+_EV_SRC = ('"src":{"ip":"{{src_ip}}","port":{{src_port}},"ip_bytes":null,"pkts":null,"geo":null,"asn":null,"internal":true,'
+           '"annotations":{"applications":null,"environments":null,"identified_assets":null,"locations":null,"owners":null,'
+           '"roles":null,"tags":["{{host}}"]},"device_data_timestamp":null,"device_hostnames":null,"device_mac":null,'
+           '"device_os_name":null}')
+_EV_DST = ('"dst":{"ip":"{{dst_ip}}","port":{{dst_port}},"ip_bytes":null,"pkts":null,'
+           '"geo":{"location":null,"country":"{{cc}}","subdivision":null,"city":"{{city}}"},'
+           '"asn":{"asn":{{int:1000-64000}},"org":null,"isp":null,"asn_org":"{{choice:Example Hosting LLC|Sample Cloud Inc|Demo Networks Ltd}}"},'
+           '"internal":false,"device_data_timestamp":null,"device_hostnames":null,"device_mac":null,"device_os_name":null}')
+
+
+def _ev(rule_uuid, etype, extra):
+    return ('{"rule_uuid":"%s","event":{"event_type":"%s","uuid":"{{uuid}}","customer_id":"lab","sensor_id":"{{choice:tma1|tma2|tma3}}",'
+            '"timestamp":"{{ts_iso}}","flow_id":"{{hex:18}}",%s,%s,"geo_distance":null,"intel":[{"indicator":"{{domain}}",'
+            '"indicator_type":"fqdn","timestamp":"{{ts_iso}}","confidence":"high","severity":"moderate","feed":"SecGen Lab Feed",'
+            '"customer_ids":null,"aggregator":null,"meta":null,"is_malicious":true}],"source":"Zeek",%s}}') % (
+        rule_uuid, etype, _EV_SRC, _EV_DST, extra)
+
+
+_X509 = ('"cert_fingerprint":"{{hex:40}}","cert_id":null,"certificate_curve":"prime256v1","certificate_exponent":null,'
+         '"certificate_key_algorithm":"id-ecPublicKey","certificate_signature_algorithm":"sha256WithRSAEncryption","version":3,'
+         '"serial":"{{hex:16}}","subject":"CN={{domain}},O=Example Org,C=US","valid_start":"{{ts_iso}}","valid_end":"{{ts_iso}}",'
+         '"key_type":"ecdsa","key_len":256,"san_dns":[{"domain":"{{domain}}","domain_entropy":null}],"san_uri":null,'
+         '"san_email":null,"san_ip":null,"ca_constraints":false,"ca_constraints_len":null,"issuer":"CN=Example CA,O=Example Org,C=US","application":null')
+_HTTP = ('"method":"GET","host":"{{domain}}","uri":"/update.bin","status_code":200,"request_body_len":0,"response_body_len":{{int:2000-900000}},'
+         '"user_agent":"Mozilla/5.0","application":null')
+_DNS = ('"query":"{{domain}}","qtype_name":"TXT","rcode_name":"NOERROR","answers":["{{dst_ip}}"],"application":null')
+_FLOW = ('"proto":"tcp","bytes_toserver":{{bytes}},"bytes_toclient":{{rbytes}},"pkts_toserver":{{pkts}},"pkts_toclient":{{pkts}},"application":null')
+_RU = lambda n: "3b1f0c7e-5a2d-4c1e-9d44-0a7e51c2b00%d" % n
+dev("fortindr_ev", "Fortinet", "FortiNDR Cloud (detection events)", "NDR", "json", "api", "fortindr-cloud",
+    {"dev_name": "fndr", "serial": "FNDR0000000001"}, {
+    "det_c2_beacon": ("high", _ev(_RU(1), "x509", _X509)),
+    "det_dns_tunnel": ("high", _ev(_RU(2), "dns", _DNS)),
+    "det_dga": ("high", _ev(_RU(3), "dns", _DNS)),
+    "det_smb_lateral": ("critical", _ev(_RU(4), "flow", _FLOW)),
+    "det_ransomware": ("critical", _ev(_RU(5), "flow", _FLOW)),
+    "det_exfil": ("high", _ev(_RU(6), "flow", _FLOW)),
+    "det_scan": ("medium", _ev(_RU(7), "flow", _FLOW)),
+    "det_ai_exfil": ("high", _ev(_RU(8), "http", _HTTP)),
+}, [])
+D["fortindr"]["twin"] = "fortindr_ev"
+
 # ---------------------------------------------------------------- Active Directory (Windows Security, Snare style)
 AD = '<13>{{ts_syslog}} {{dc}} MSWinEventLog\t1\tSecurity\t{{int:100000-999999}}\t{{ts_snare}}\t'
 ADH = '\tMicrosoft-Windows-Security-Auditing\t{{user}}\tN/A\t'
