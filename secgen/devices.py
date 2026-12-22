@@ -107,17 +107,34 @@ dev("fortiaigate", "Fortinet", "FortiAIGate", "Data / AI", "json", "api", "forti
 }, ["allowed", "allowed", "allowed", "pii_in_prompt"])
 
 # ---------------------------------------------------------------- FortiNDR Cloud (style)
-FN = '{"uuid":"{{uuid}}","account_uuid":"{{uuid}}","sensor_id":"{{choice:sensor-hq-01|sensor-dc-01|sensor-branch-02}}","status":"active","created":"{{ts_iso}}","first_seen":"{{ts_iso}}","last_seen":"{{ts_iso}}",'
+# Detection records follow the real FortiNDR Cloud Detections API (GET /v1/detections?include=rules) as returned by a
+# live account: detection fields (uuid, rule_uuid, device_ip, sensor_id, status, first_seen ...) joined with their rule.
+# "indicators" is null on the sample account; the list shape used here is a best guess.
+def _fn(rule_uuid, name, cat, sev, conf, attack, desc, ind):
+    return ('{"uuid":"{{uuid}}","rule_uuid":"%s","device_ip":"{{src_ip}}","sensor_id":"{{choice:tma1|tma2|tma3}}",'
+            '"account_uuid":"00000000-aaaa-4bbb-8ccc-123456789abc","status":"active","muted_device_uuid":null,"muted_rule":false,'
+            '"muted":false,"muted_comment":null,"muted_user_uuid":null,"muted_timestamp":null,"resolution_user_uuid":null,'
+            '"resolved_by_user_id":null,"resolution_timestamp":null,"resolution":null,"resolution_comment":null,%s,'
+            '"event_count":{{int:1-40}},"username":null,"hostname":null,"first_seen":"{{ts_iso}}","last_seen":"{{ts_iso}}",'
+            '"created":"{{ts_iso}}","updated":"{{ts_iso}}","assigned_user_uuid":null,"assigned_comment":null,'
+            '"assigned_timestamp":null,"initial_assigned_timestamp":null,"remediation_status":null,"remediation_comment":null,'
+            '"rule":{"uuid":"%s","name":"%s","category":"%s","severity":"%s","confidence":"%s","description":"%s",'
+            '"primary_attack_id":"%s","mitre_classification":"enterprise","enabled":true}}') % (
+        rule_uuid, ind, rule_uuid, name, cat, sev, conf, desc, attack)
+
+
+_IND_IP = '"indicators":[{"indicator_type":"ip","value":"{{dst_ip}}"}]'
+_IND_DOM = '"indicators":[{"indicator_type":"domain","value":"{{domain}}"}]'
 dev("fortindr", "Fortinet", "FortiNDR Cloud", "NDR", "json", "api", "fortindr-cloud",
     {"dev_name": "fndr", "serial": "FNDR0000000001"}, {
-    "det_c2_beacon": ("high", FN + '"rule":{"uuid":"{{uuid}}","name":"Suspicious HTTP Beaconing","severity":"high","confidence":"high","category":"Command and Control","primary_attack_id":"T1071.001","description":"Periodic outbound HTTP requests with consistent interval and size"},"device_ip":"{{src_ip}}","indicators":{"dst_ip":"{{dst_ip}}","dst_port":{{dst_port}},"domain":"{{domain}}","interval_seconds":{{int:30-300}},"connections":{{int:40-900}}}}'),
-    "det_dns_tunnel": ("high", FN + '"rule":{"uuid":"{{uuid}}","name":"DNS Tunneling","severity":"high","confidence":"moderate","category":"Exfiltration","primary_attack_id":"T1048.003","description":"High volume of long, high-entropy DNS queries to a single domain"},"device_ip":"{{src_ip}}","indicators":{"domain":"{{domain}}","queries":{{int:300-9000}},"avg_label_length":{{int:40-62}},"entropy":{{int:34-48}}.{{int:0-9}}}}'),
-    "det_dga": ("high", FN + '"rule":{"uuid":"{{uuid}}","name":"Domain Generation Algorithm Activity","severity":"high","confidence":"moderate","category":"Command and Control","primary_attack_id":"T1568.002","description":"Many NXDOMAIN responses for algorithmically generated domains"},"device_ip":"{{src_ip}}","indicators":{"nxdomain_count":{{int:50-900}},"sample_domain":"{{domain}}"}}'),
-    "det_smb_lateral": ("critical", FN + '"rule":{"uuid":"{{uuid}}","name":"SMB Lateral Movement - Mass Admin Share Access","severity":"critical","confidence":"high","category":"Lateral Movement","primary_attack_id":"T1021.002","description":"Internal host accessed ADMIN$/C$ shares on many hosts in a short period"},"device_ip":"{{src_ip}}","indicators":{"target_count":{{int:8-120}},"dst_port":445,"share":"ADMIN$"}}'),
-    "det_ransomware": ("critical", FN + '"rule":{"uuid":"{{uuid}}","name":"Ransomware Behavior - Mass SMB File Modification","severity":"critical","confidence":"high","category":"Impact","primary_attack_id":"T1486","description":"Large number of SMB write/rename operations with new extension"},"device_ip":"{{src_ip}}","indicators":{"dst_ip":"{{dst_ip}}","files_modified":{{int:500-60000}},"extension":".locked"}}'),
-    "det_exfil": ("high", FN + '"rule":{"uuid":"{{uuid}}","name":"Large Outbound Data Transfer","severity":"high","confidence":"moderate","category":"Exfiltration","primary_attack_id":"T1041","description":"Outbound volume far above host baseline"},"device_ip":"{{src_ip}}","indicators":{"dst_ip":"{{dst_ip}}","bytes_out":{{int:50000000-9000000000}}}}'),
-    "det_scan": ("medium", FN + '"rule":{"uuid":"{{uuid}}","name":"Internal Port Scan","severity":"medium","confidence":"high","category":"Discovery","primary_attack_id":"T1046","description":"Single host probing many ports/hosts"},"device_ip":"{{src_ip}}","indicators":{"unique_ports":{{int:100-4000}},"unique_hosts":{{int:5-250}}}}'),
-    "det_ai_exfil": ("high", FN + '"rule":{"uuid":"{{uuid}}","name":"Large Upload to Generative AI Service","severity":"high","confidence":"moderate","category":"Exfiltration","primary_attack_id":"T1567","description":"Unusual data volume to AI service domain"},"device_ip":"{{src_ip}}","indicators":{"domain":"{{ai_domain}}","bytes_out":{{int:20000000-900000000}}}}'),
+    "det_c2_beacon": ("high", _fn("3b1f0c7e-5a2d-4c1e-9d44-0a7e51c2b001", "Suspicious HTTP Beaconing", "Attack:Command and Control", "high", "high", "T1071.001", "Periodic outbound HTTP requests with consistent interval and size.", _IND_DOM)),
+    "det_dns_tunnel": ("high", _fn("3b1f0c7e-5a2d-4c1e-9d44-0a7e51c2b002", "DNS Tunneling", "Attack:Exfiltration", "high", "moderate", "T1048.003", "High volume of long, high-entropy DNS queries to a single domain.", _IND_DOM)),
+    "det_dga": ("high", _fn("3b1f0c7e-5a2d-4c1e-9d44-0a7e51c2b003", "Domain Generation Algorithm Activity", "Attack:Command and Control", "high", "moderate", "T1568.002", "Many NXDOMAIN responses for algorithmically generated domains.", _IND_DOM)),
+    "det_smb_lateral": ("critical", _fn("3b1f0c7e-5a2d-4c1e-9d44-0a7e51c2b004", "SMB Lateral Movement - Mass Admin Share Access", "Attack:Lateral Movement", "high", "high", "T1021.002", "Internal host accessed ADMIN$/C$ shares on many hosts in a short period.", '"indicators":null')),
+    "det_ransomware": ("critical", _fn("3b1f0c7e-5a2d-4c1e-9d44-0a7e51c2b005", "Ransomware Behavior - Mass SMB File Modification", "Attack:Impact", "high", "high", "T1486", "Large number of SMB write and rename operations with a new file extension.", _IND_IP)),
+    "det_exfil": ("high", _fn("3b1f0c7e-5a2d-4c1e-9d44-0a7e51c2b006", "Large Outbound Data Transfer", "Attack:Exfiltration", "high", "moderate", "T1041", "Outbound volume far above the host baseline.", _IND_IP)),
+    "det_scan": ("medium", _fn("3b1f0c7e-5a2d-4c1e-9d44-0a7e51c2b007", "Internal Port Scan", "Attack:Discovery", "moderate", "high", "T1046", "Single host probing many ports or hosts.", '"indicators":null')),
+    "det_ai_exfil": ("high", _fn("3b1f0c7e-5a2d-4c1e-9d44-0a7e51c2b008", "Large Upload to Generative AI Service", "Attack:Exfiltration", "high", "moderate", "T1567", "Unusual data volume sent to an AI service domain.", '"indicators":[{"indicator_type":"domain","value":"{{ai_domain}}"}]')),
     "obs_dns": ("low", '{"type":"observation","observation_type":"dns","timestamp":"{{ts_iso}}","sensor_id":"sensor-hq-01","src_ip":"{{src_ip}}","src_port":{{src_port}},"dst_ip":"10.20.0.53","dst_port":53,"query":"{{domain}}","qtype_name":"A","rcode_name":"NOERROR","answers":["{{dst_ip}}"]}'),
     "obs_flow": ("low", '{"type":"observation","observation_type":"flow","timestamp":"{{ts_iso}}","sensor_id":"sensor-hq-01","src_ip":"{{src_ip}}","src_port":{{src_port}},"dst_ip":"{{dst_ip}}","dst_port":{{dst_port}},"proto":"tcp","bytes_toserver":{{bytes}},"bytes_toclient":{{rbytes}},"pkts_toserver":{{pkts}},"pkts_toclient":{{pkts}},"service":"ssl"}'),
     "obs_ssl": ("low", '{"type":"observation","observation_type":"ssl","timestamp":"{{ts_iso}}","sensor_id":"sensor-hq-01","src_ip":"{{src_ip}}","dst_ip":"{{dst_ip}}","dst_port":443,"server_name":"{{domain}}","ja3":"{{hex:32}}","ja3s":"{{hex:32}}","version":"TLSv1.3"}'),
