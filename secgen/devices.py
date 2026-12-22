@@ -55,7 +55,7 @@ dev("fortisase", "Fortinet", "FortiSASE", "ZTNA", "kv", "syslog", "fortisase",
 # ---------------------------------------------------------------- FortiMail
 FM = '<6>date={{ts_date}} time={{ts_time}} device_id="{{serial}}" log_id="0200001234" '
 dev("fortimail", "Fortinet", "FortiMail", "Email", "kv", "syslog", "fortimail",
-    {"dev_name": "FML-01", "serial": "FE-VM0000000001"}, {
+    {"dev_name": "FML-01", "serial": "FEVM010000000001"}, {
     "mail_ok": ("low", FM + 'type="statistics" pri="information" session_id="{{sid}}" client_name="{{mail_gw}}" client_ip="{{ext_ip}}" dst_ip="10.20.0.25" endpoint="" from="{{email_from}}" to="{{email_to}}" subject="{{subject}}" mailer="mta" resolved="OK" direction="in" virus="" disposition="Accept" classifier="Not Spam" message_length={{int:2000-90000}}'),
     "mail_spam": ("low", FM + 'type="statistics" pri="information" session_id="{{sid}}" client_name="{{mail_gw}}" client_ip="{{ext_ip}}" dst_ip="10.20.0.25" from="{{email_from}}" to="{{email_to}}" subject="{{subject}}" mailer="mta" resolved="FAIL" direction="in" virus="" disposition="Reject" classifier="FortiGuard AntiSpam" message_length={{int:2000-90000}}'),
     "mail_phish_blocked": ("high", FM + 'type="statistics" pri="warning" session_id="{{sid}}" client_name="{{mail_gw}}" client_ip="{{ext_ip}}" dst_ip="10.20.0.25" from="{{email_from}}" to="{{email_to}}" subject="{{subject}}" mailer="mta" resolved="FAIL" direction="in" virus="" disposition="Reject" classifier="Impersonation Analysis" message_length={{int:2000-90000}}'),
