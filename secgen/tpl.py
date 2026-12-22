@@ -103,7 +103,7 @@ def defaults(A, r):
         "sha256": lambda: "%064x" % r.getrandbits(256), "md5": lambda: "%032x" % r.getrandbits(128),
         "ai_app": lambda: ai["name"], "ai_domain": lambda: ai["domain"],
         "attack": lambda: "HTTP.URI.SQL.Injection", "attackid": lambda: r.randint(10000, 60000), "dos_attack": lambda: "tcp_syn_flood",
-        "dc": lambda: r.choice(dc)["name"], "ad_domain": lambda: A.get("ad_domain", "CORP"), "org": lambda: A.get("org", "Corp"),
+        "dc": lambda: r.choice(dc)["name"], "ad_domain": lambda: A.get("ad_domain", "CORP"), "org": lambda: A.get("org", "Corp"), "org_domain": lambda: A.get("domain", "corp.example"),
         "logon_type": lambda: 3, "data_class": lambda: "Confidential", "ztna_app": lambda: r.choice(["hr-portal", "finance-erp", "git", "wiki"]),
         "ztna_tag": lambda: "Corporate-Managed", "sid": lambda: "%s%s" % (r.choice("abcdefgh"), "%012x" % r.getrandbits(48)),
         "ext_ip": lambda: r.choice(A["external_ips"]), "ip": lambda: r.choice(A["external_ips"]),

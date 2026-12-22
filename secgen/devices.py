@@ -64,15 +64,38 @@ dev("fortimail", "Fortinet", "FortiMail", "Email", "kv", "syslog", "fortimail",
     "url_click": ("high", FM + 'type="event" subtype="uriclick" pri="warning" session_id="{{sid}}" user="{{email_to}}" client_ip="{{src_ip}}" url="{{url}}" category="Phishing" action="Click through" msg="User clicked a rewritten URL later classified as malicious"'),
 }, ["mail_ok", "mail_ok", "mail_ok", "mail_spam"])
 
-# ---------------------------------------------------------------- FortiMail Workspace Security
-dev("fortimail_ws", "Fortinet", "FortiMail Workspace Security", "Email", "json", "api", "fortimail-workspace",
+# ---------------------------------------------------------------- FortiMail Workspace Security (CEF over syslog)
+# Matches the FortiMail Workspace parser on FortiAnalyzer:
+#   CEF:0|Fortinet|FortimailWorkspace|<ver>|<id>|<name>|<Low|Medium|High|Very-High>|key="value" key="value" ...
+# verdict codes: CLN clean, SPM spam, MAL malicious, RST restricted, SUS suspicious.
+def _fw(cid, name, sev, typ, verdict, delivery, layers, analysis, extra=""):
+    return ('<14>{{ts_syslog}} fml-ws CEF:0|Fortinet|FortimailWorkspace|1.0|%s|%s|%s|date="{{ts_date}}" time="{{ts_time}}" '
+            'eventtime="{{ts_epoch}}" tz="+0000" type="%s" to="{{email_to}}" domain="{{org_domain}}" from="{{email_from}}" '
+            'verdict="%s" subject="{{subject}}" message_id="{{uuid}}" source_ip="{{ip2}}" '
+            'internet_message_id="<{{uuid}}@mail.example>" scan_layers="%s" delivery_status="%s" '
+            'security_analysis="%s" return_path="{{email_from}}"%s') % (cid, name, sev, typ, verdict, layers, delivery, analysis, extra)
+
+
+_FILE = ' file_name="{{file}}" file_hash="{{sha256}}" file_size="{{int:20000-900000}}"'
+dev("fortimail_ws", "Fortinet", "FortiMail Workspace Security", "Email", "cef", "syslog", "fml-ws",
     {"dev_name": "FML-WS", "serial": "FMLWS0000000001"}, {
-    "detect_phish": ("high", '{"timestamp":"{{ts_iso}}","product":"FortiMail Workspace Security","tenant":"{{org}}","event_type":"email_threat_detected","message_id":"<{{uuid}}@mail.example>","mailbox":"{{email_to}}","sender":"{{email_from}}","subject":"{{subject}}","threat":{"type":"phishing","verdict":"malicious","confidence":{{int:80-99}},"detections":["lookalike_domain","credential_harvest_url"]},"url":"{{url}}","action":"quarantined","remediation":"removed_from_mailbox","severity":"high"}'),
-    "detect_bec": ("high", '{"timestamp":"{{ts_iso}}","product":"FortiMail Workspace Security","tenant":"{{org}}","event_type":"email_threat_detected","message_id":"<{{uuid}}@mail.example>","mailbox":"{{email_to}}","sender":"{{email_from}}","subject":"{{subject}}","threat":{"type":"bec","verdict":"suspicious","confidence":{{int:70-95}},"detections":["executive_impersonation","payment_request"]},"action":"flagged","severity":"high"}'),
-    "detect_malware": ("critical", '{"timestamp":"{{ts_iso}}","product":"FortiMail Workspace Security","tenant":"{{org}}","event_type":"email_threat_detected","message_id":"<{{uuid}}@mail.example>","mailbox":"{{email_to}}","sender":"{{email_from}}","subject":"{{subject}}","attachment":{"name":"{{file}}","sha256":"{{sha256}}"},"threat":{"type":"malware","verdict":"malicious","confidence":99,"detections":["macro_downloader"]},"action":"quarantined","severity":"critical"}'),
-    "post_delivery_remediation": ("medium", '{"timestamp":"{{ts_iso}}","product":"FortiMail Workspace Security","tenant":"{{org}}","event_type":"post_delivery_remediation","mailbox":"{{email_to}}","message_id":"<{{uuid}}@mail.example>","reason":"verdict_changed_to_malicious","action":"clawed_back","severity":"medium"}'),
-    "user_reported": ("low", '{"timestamp":"{{ts_iso}}","product":"FortiMail Workspace Security","tenant":"{{org}}","event_type":"user_reported_phish","mailbox":"{{email_to}}","subject":"{{subject}}","sender":"{{email_from}}","severity":"low"}'),
-    "scan_clean": ("low", '{"timestamp":"{{ts_iso}}","product":"FortiMail Workspace Security","tenant":"{{org}}","event_type":"email_scanned","mailbox":"{{email_to}}","sender":"{{email_from}}","verdict":"clean","severity":"info"}'),
+    "detect_phish": ("high", _fw("1001", "Email threat detected", "Very-High", "email", "MAL", "Quarantined", "Phishing,Anti Spam",
+                                 "SPF check FAILED. Sender domain is a lookalike. Message contains a credential harvesting URL.",
+                                 ' url="{{url}}"')),
+    "detect_bec": ("high", _fw("1002", "Email threat detected", "High", "email", "SUS", "Quarantined", "Impersonation,Anti Spam",
+                               "From address does not equal reply to address. Executive impersonation with payment request.")),
+    "detect_malware": ("critical", _fw("1003", "Email threat detected", "Very-High", "email", "MAL", "Quarantined", "Recursive Unpacker,HAP",
+                                       "Attachment contains a macro that downloads a second stage. SPF check FAILED.", _FILE)),
+    "post_delivery_remediation": ("medium", _fw("1004", "Post-delivery remediation", "Medium", "email", "MAL", "Deleted", "Post Delivery",
+                                                "Verdict changed to malicious after delivery. Message removed from the mailbox.")),
+    "user_reported": ("low", _fw("1005", "User reported message", "Low", "email", "SUS", "Pending", "User Report",
+                                 "Message reported as phishing by the recipient.")),
+    "scan_url": ("medium", _fw("1006", "URL scan", "Medium", "url", "RST", "Blocked", "URL Click Protection",
+                               "URL category is newly registered domain.", ' url="{{url}}"')),
+    "scan_file": ("high", _fw("1007", "File scan", "High", "file", "MAL", "Quarantined", "Recursive Unpacker,HAP",
+                              "File detonation found malicious behaviour.", _FILE)),
+    "scan_clean": ("low", _fw("1000", "Email scanned", "Low", "email", "CLN", "Sent", "",
+                              "SPF check passed. DKIM pass. Whitelisted sender.")),
 }, ["scan_clean", "scan_clean", "scan_clean"])
 
 # ---------------------------------------------------------------- FortiDLP
