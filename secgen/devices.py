@@ -27,10 +27,67 @@ dev("fortigate", "Fortinet", "FortiGate", "Network", "kv", "syslog", "fortigate"
     "appctrl_ai": ("low", FGU + 'subtype="app-ctrl" eventtype="signature" level="information" appid={{int:30000-50000}} user="{{user}}" srcip={{src_ip}} dstip={{dst_ip}} srcport={{src_port}} dstport=443 proto=6 service="HTTPS" action="pass" policyid=5 sessionid={{session}} applist="g-default" appcat="AI" app="{{ai_app}}" hostname="{{ai_domain}}" incidentserialno={{int:100000000-999999999}} apprisk="elevated" msg="AI: {{ai_app}}," sentbyte={{bytes}} rcvdbyte={{rbytes}}'),
     "appctrl_ai_block": ("medium", FGU + 'subtype="app-ctrl" eventtype="signature" level="warning" appid={{int:30000-50000}} user="{{user}}" srcip={{src_ip}} dstip={{dst_ip}} srcport={{src_port}} dstport=443 proto=6 service="HTTPS" action="block" policyid=5 sessionid={{session}} applist="block-shadow-ai" appcat="AI" app="{{ai_app}}" hostname="{{ai_domain}}" incidentserialno={{int:100000000-999999999}} apprisk="high" msg="AI: {{ai_app}}," sentbyte={{bytes}} rcvdbyte=0'),
     "dnsfilter": ("medium", FGU + 'subtype="dns" eventtype="dns-response" level="warning" srcip={{src_ip}} srcport={{src_port}} dstip=10.20.0.53 dstport=53 srcintf="port2" proto=17 policyid=1 sessionid={{session}} action="block" qname="{{domain}}" qtype="A" qtypeval=1 qclass="IN" ipaddr="{{dst_ip}}" msg="Domain was blocked because it is in the domain-filter list" cat=26 catdesc="Malicious Websites"'),
-    "webfilter": ("medium", FGU + 'subtype="webfilter" eventtype="ftgd_blk" level="warning" policyid=3 sessionid={{session}} user="{{user}}" srcip={{src_ip}} srcport={{src_port}} dstip={{dst_ip}} dstport=443 proto=6 service="HTTPS" hostname="{{domain}}" profile="default" action="blocked" reqtype="direct" url="/{{path}}" sentbyte={{bytes}} rcvdbyte=0 direction="outgoing" msg="URL belongs to a denied category in policy" cat=26 catdesc="Phishing"'),
+    "webfilter": ("medium", FGU + 'subtype="webfilter" eventtype="ftgd_blk" level="warning" policyid=3 sessionid={{session}} user="{{user}}" srcip={{src_ip}} srcport={{src_port}} dstip={{dst_ip}} dstport=443 proto=6 service="HTTPS" hostname="{{domain}}" profile="default" action="blocked" reqtype="direct" url="/{{path}}" sentbyte={{bytes}} rcvdbyte=0 direction="outgoing" msg="URL belongs to a denied category in policy" cat=61 catdesc="Phishing"'),
     "admin_login": ("low", FG + 'logid="0100032001" type="event" subtype="system" level="information" vd="root" logdesc="Admin login successful" sn="{{session}}" user="{{user}}" ui="https({{src_ip}})" method="https" srcip={{src_ip}} dstip=10.20.0.1 action="login" status="success" reason="none" profile="super_admin" msg="Administrator {{user}} logged in successfully from https({{src_ip}})"'),
     "admin_priv": ("high", FG + 'logid="0100044547" type="event" subtype="system" level="information" vd="root" logdesc="Object attribute configured" user="{{user}}" ui="https({{src_ip}})" action="Edit" cfgtid={{int:10000000-99999999}} cfgpath="system.admin" cfgobj="{{user2}}" cfgattr="accprofile[prof_admin->super_admin]" msg="Edit system.admin {{user2}}"'),
 }, ["traffic", "traffic", "traffic", "appctrl_ai", "admin_login"])
+
+# --- More realistic FortiGate traffic, UTM and system events -------------------------------------------------------
+# Values (actions, application names and categories, IPS signature names, web filter categories, interfaces, policies)
+# follow the mix seen in a FortiAnalyzer lab export. logid values are the usual FortiOS ones (best effort).
+def _tr(action, level, extra, svc="{{choice:HTTPS|HTTPS|HTTP|DNS}}", proto=6, sent="{{bytes}}", rcvd="{{rbytes}}", pol="{{choice:1|2|6}}"):
+    return (FG + 'logid="0000000013" type="traffic" subtype="forward" level="%s" vd="root" srcip={{src_ip}} srcport={{src_port}} '
+            'srcintf="{{choice:port3|port2}}" srcintfrole="lan" dstip={{dst_ip}} dstport={{dst_port}} dstintf="port1" dstintfrole="wan" '
+            'dstcountry="{{country}}" srccountry="Reserved" sessionid={{session}} proto=%d action="%s" policyid=%s policytype="policy" '
+            'poluuid="{{uuid}}" service="%s" trandisp="snat" duration={{int:1-3600}} sentbyte=%s rcvdbyte=%s sentpkt={{pkts}} rcvdpkt={{pkts}} '
+            'appcat="unscanned" user="{{user}}" unauthuser="{{user}}" srcname="{{host}}" %s') % (level, proto, action, pol, svc, sent, rcvd, extra)
+
+
+def _app(app, cat, risk, action="pass", svc="HTTPS", port=443, extra=""):
+    return (FGU + 'subtype="app-ctrl" eventtype="signature" level="information" appid={{int:1000-50000}} user="{{user}}" srcip={{src_ip}} '
+            'dstip={{dst_ip}} srcport={{src_port}} dstport=%d proto=6 service="%s" action="%s" policyid={{choice:1|2|6}} sessionid={{session}} '
+            'applist="default" appcat="%s" app="%s" hostname="{{domain}}" incidentserialno={{int:100000000-999999999}} apprisk="%s" '
+            'msg="%s: %s," sentbyte={{bytes}} rcvdbyte={{rbytes}} %s') % (port, svc, action, cat, app, risk, cat, app, extra)
+
+
+def _wf(kind, level, action, cat, catdesc, msg):
+    return (FGU + 'subtype="webfilter" eventtype="%s" level="%s" policyid={{choice:1|2|3}} sessionid={{session}} user="{{user}}" srcip={{src_ip}} '
+            'srcport={{src_port}} dstip={{dst_ip}} dstport=443 proto=6 service="HTTPS" hostname="{{domain}}" profile="default" action="%s" '
+            'reqtype="direct" url="/{{path}}" sentbyte={{bytes}} rcvdbyte={{rbytes}} direction="outgoing" msg="%s" cat=%d catdesc="%s"') % (
+        kind, level, action, msg, cat, catdesc)
+
+
+D["fortigate"]["events"].update({
+    "traffic_accept": ("low", _tr("accept", "notice", "")),
+    "traffic_close": ("low", _tr("close", "notice", "")),
+    "traffic_timeout": ("low", _tr("timeout", "notice", "", sent="{{int:0-900}}", rcvd="{{int:0-300}}")),
+    "traffic_client_rst": ("low", _tr("client-rst", "notice", "", sent="{{int:60-3000}}", rcvd="{{int:0-1500}}")),
+    "traffic_server_rst": ("low", _tr("server-rst", "notice", "", sent="{{int:60-3000}}", rcvd="{{int:0-1500}}")),
+    "traffic_ip_conn": ("low", _tr("ip-conn", "notice", "", sent="0", rcvd="0")),
+    "traffic_dns": ("low", _tr("accept", "notice", "", svc="DNS", proto=17, pol="6").replace("dstport={{dst_port}}", "dstport=53")),
+    "traffic_ping": ("low", _tr("accept", "notice", "", svc="PING", proto=1, pol="6", sent="{{int:28-84}}", rcvd="0").replace("srcport={{src_port}} ", "").replace("dstport={{dst_port}} ", "")),
+    "traffic_smb": ("low", _tr("accept", "notice", "", svc="SMB", pol="6").replace("dstport={{dst_port}}", "dstport=445")),
+    "appctrl_web": ("low", _app("{{choice:HTTP.BROWSER|HTTPS.BROWSER|SSL_TLSv1.2|SSL_TLSv1.3|SSL}}", "Web.Client", "medium")),
+    "appctrl_social": ("low", _app("Facebook", "Social.Media", "elevated")),
+    "appctrl_upload": ("medium", _app("File.Upload.HTTP", "Network.Service", "elevated", extra='filename="{{file}}"')),
+    "appctrl_wget": ("low", _app("Wget", "General.Interest", "low", svc="HTTP", port=80)),
+    "webfilter_allow": ("low", _wf("ftgd_allow", "notice", "passthrough", 52, "{{choice:Information Technology|News and Media|Social Networking|Streaming Media and Download|Search Engines and Portals}}", "URL belongs to an allowed category in policy")),
+    "webfilter_malicious": ("high", _wf("ftgd_blk", "warning", "blocked", 26, "Malicious Websites", "WebFilter detected request to Malicious websites")),
+    "webfilter_nod": ("medium", _wf("ftgd_blk", "warning", "blocked", 90, "Newly Observed Domain", "WebFilter detected request to Suspicious websites")),
+    "ips_web_exploit": ("high", FGU + 'logid="0419016384" subtype="ips" eventtype="signature" level="alert" severity="high" srcip={{src_ip}} srccountry="{{country}}" dstip={{dst_ip}} srcintf="port1" dstintf="port2" sessionid={{session}} action="dropped" proto=6 service="HTTP" policyid=386 attack="{{attack}}" srcport={{src_port}} dstport=80 direction="incoming" attackid={{attackid}} profile="default" ref="http://www.fortinet.com/ids/VID{{attackid}}" incidentserialno={{int:100000000-999999999}} msg="web_server: {{attack}}," crscore=30 craction=4096 crlevel="high"'),
+    "av_blocked": ("high", FGU + 'logid="0211008192" subtype="virus" eventtype="infected" level="warning" policyid=2 sessionid={{session}} user="{{user}}" srcip={{src_ip}} srcport={{src_port}} dstip={{dst_ip}} dstport=80 proto=6 service="HTTP" direction="incoming" action="blocked" filename="{{file}}" quarskip="File-was-not-quarantined." virus="{{choice:W32/Ransom.EV!tr|W32/Agent.ABC!tr|Linux/Mirai.A!tr|MSIL/Kryptik.XYZ!tr|HTML/Phishing.A!tr}}" dtype="Virus" ref="http://www.fortinet.com/ve?vn=W32%2FAgent.ABC%21tr" virusid={{int:1000000-9999999}} url="http://{{domain}}/{{path}}" profile="default" msg="File is infected." crscore=50 craction=2 crlevel="critical"'),
+    "sandbox_submit": ("medium", FGU + 'logid="0211012288" subtype="virus" eventtype="analytics" level="information" policyid=2 sessionid={{session}} user="{{user}}" srcip={{src_ip}} dstip={{dst_ip}} service="HTTP" action="analytics" filename="{{file}}" analyticscksum="{{sha256}}" analyticssubmit="true" url="http://{{domain}}/{{path}}" profile="default" msg="File submitted to Sandbox."'),
+    "dns_botnet": ("high", FGU + 'logid="1501054802" subtype="dns" eventtype="dns-response" level="warning" srcip={{src_ip}} srcport={{src_port}} dstip=10.20.0.53 dstport=53 srcintf="port2" proto=17 policyid=1 sessionid={{session}} action="block" qname="{{domain}}" qtype="A" qtypeval=1 qclass="IN" ipaddr="{{dst_ip}}" msg="Domain was blocked by dns botnet C&C" botnetip={{dst_ip}} cat=26 catdesc="Botnet"'),
+    "dns_redirect": ("medium", FGU + 'logid="1500054000" subtype="dns" eventtype="dns-response" level="warning" srcip={{src_ip}} dstip=10.20.0.53 dstport=53 proto=17 policyid=1 sessionid={{session}} action="redirect" qname="{{domain}}" qtype="A" qtypeval=1 qclass="IN" ipaddr="10.20.0.99" msg="Domain was redirected to the block portal" cat=26 catdesc="Malicious Websites"'),
+    "vpn_login_ok": ("low", FG + 'logid="0101039947" type="event" subtype="vpn" level="information" vd="root" logdesc="SSL VPN tunnel up" action="tunnel-up" tunneltype="ssl-tunnel" tunnelid={{int:1000000-9999999}} remip={{src_ip}} tunnelip=10.212.134.{{int:2-250}} user="{{user}}" group="vpn-users" dst_host="N/A" reason="login successfully" msg="SSL tunnel established" srccountry="{{country}}"'),
+    "vpn_login_fail": ("medium", FG + 'logid="0101039426" type="event" subtype="vpn" level="alert" vd="root" logdesc="SSL VPN login fail" action="ssl-login-fail" tunneltype="ssl-web" remip={{src_ip}} user="{{user}}" group="N/A" reason="sslvpn_login_permission_denied" msg="SSL user failed to logged in" srccountry="{{country}}"'),
+    "admin_login_fail": ("medium", FG + 'logid="0100032002" type="event" subtype="system" level="alert" vd="root" logdesc="Admin login failed" sn="{{session}}" user="{{user}}" ui="https({{src_ip}})" method="https" srcip={{src_ip}} dstip=10.20.0.1 action="login" status="failed" reason="passwd_invalid" msg="Administrator {{user}} login failed from https({{src_ip}}) because of invalid password"'),
+    "config_change": ("medium", FG + 'logid="0100044546" type="event" subtype="system" level="information" vd="root" logdesc="Attribute configured" user="{{user}}" ui="https({{src_ip}})" action="Edit" cfgtid={{int:10000000-99999999}} cfgpath="firewall.policy" cfgobj="{{int:1-30}}" cfgattr="action[deny->accept]" msg="Edit firewall.policy {{int:1-30}}"'),
+})
+# background noise weighted like the lab export: accept 35, app-ctrl 18, timeout 14, web filter 12, close 12, resets and the rest 9
+D["fortigate"]["benign"] = (["traffic_accept"] * 35 + ["appctrl_web"] * 12 + ["appctrl_social"] * 3 + ["appctrl_wget"] + ["appctrl_ai"] +
+                            ["traffic_timeout"] * 14 + ["webfilter_allow"] * 12 + ["traffic_close"] * 12 + ["traffic_client_rst"] * 4 +
+                            ["traffic_server_rst"] + ["traffic_ip_conn"] + ["traffic_dns"] * 3 + ["traffic_ping"] * 3 + ["admin_login"])
 
 # ---------------------------------------------------------------- FortiClient / ZTNA
 FC = '<190>date={{ts_date}} time={{ts_time}} logver=1 devname="{{dev_name}}" devid="{{serial}}" '
@@ -41,6 +98,14 @@ dev("forticlient", "Fortinet", "FortiClient ZTNA / EMS", "ZTNA", "kv", "syslog",
     "ztna_tag_change": ("high", FC + 'type="ztna" subtype="tag" level="warning" user="{{user}}" hostname="{{host}}" srcip={{src_ip}} oldtag="Corporate-Managed" ztnatag="{{ztna_tag}}" action="tag-update" msg="Endpoint tag changed to {{ztna_tag}}"'),
     "ztna_unmanaged": ("high", FC + 'type="ztna" subtype="access" level="warning" user="{{user}}" hostname="{{host}}" srcip={{src_ip}} gateway="ZTNA-GW-01" app="{{ztna_app}}" ztnatag="Unmanaged-Device" action="deny" posture="unknown" os="{{os}}" msg="Access attempt from unmanaged device"'),
 }, ["ztna_allow", "ztna_allow", "ztna_allow"])
+
+# FortiClient endpoint traffic as seen in the lab export: application firewall (process, direction) and web filter records.
+_FCT = FC + 'type="traffic" subtype="%s" level="information" user="{{user}}" hostname="{{host}}" os="{{os}}" srcip={{src_ip}} srcport={{src_port}} dstip={{dst_ip}} dstport=%s proto=6 %s'
+D["forticlient"]["events"].update({
+    "app_traffic": ("low", _FCT % ("appfirewall", "{{choice:443|443|443|80}}", 'app="{{choice:Microsoft Skype|Google Chrome|Microsoft Outlook|Firefox|Microsoft Edge|Slack|WeChat|Microsoft OneDrive|Microsoft Office|Windows Search}}" direction="{{choice:outbound|outbound|inbound}}" sentbyte={{bytes}} rcvdbyte={{rbytes}} msg="This log is sent to FortiAnalyzer for analysis"')),
+    "web_blocked": ("medium", _FCT % ("webfilter", "443", 'hostname_dst="{{domain}}" url="https://{{domain}}/{{path}}" action="blocked" catdesc="Malicious Websites" msg="Access to a malicious website was blocked"')),
+})
+D["forticlient"]["benign"] = ["ztna_allow"] * 3 + ["app_traffic"] * 4
 
 # ---------------------------------------------------------------- FortiSASE
 dev("fortisase", "Fortinet", "FortiSASE", "ZTNA", "kv", "syslog", "fortisase",

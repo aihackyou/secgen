@@ -87,6 +87,10 @@ def ransomware(A, r):
     b.s(120, "fortimail", "url_click", "User clicked malicious link", "T1204.001", False, url=f"https://{a['c2_domain']}/inv", **k)
     b.s(125, "dns", "query", "DNS lookup of malicious domain", domain=a["c2_domain"], src_ip=a["src_ip"])
     b.s(128, "fortigate", "dnsfilter", "Malicious domain query", "", False, domain=a["c2_domain"], **k)
+    b.s(129, "fortigate", "dns_botnet", "DNS botnet C&C domain blocked", "T1071.004", False, domain=a["c2_domain"], dst_ip=a["c2_ip"], **k)
+    b.s(130, "fortigate", "webfilter_malicious", "Malicious website request blocked", "T1189", False, domain=a["c2_domain"], dst_ip=a["c2_ip"], **k)
+    b.s(134, "fortigate", "av_blocked", "Malicious macro document blocked by antivirus", "T1204.002", True, file="Invoice_8841.xlsm", domain=a["c2_domain"], dst_ip=a["c2_ip"], **k)
+    b.s(138, "fortigate", "sandbox_submit", "Suspicious file submitted to FortiSandbox", "", False, file="Invoice_8841.xlsm", domain=a["c2_domain"], dst_ip=a["c2_ip"], **k)
     b.s(150, "crowdstrike", "det_macro", "Office spawned PowerShell", "T1059.001", True, **k)
     b.s(160, "fortigate", "ips", "C2 communication blocked", "T1071.001", True, attack="Botnet.C&C.Communication", dst_ip=a["c2_ip"], **k)
     b.s(170, "paloalto", "threat_spyware", "C2 traffic dropped", "T1071.001", False, dst_ip=a["c2_ip"], domain=a["c2_domain"], **k)
@@ -98,6 +102,7 @@ def ransomware(A, r):
     for h in r.sample(a["other_hosts"], min(6, len(a["other_hosts"]))):
         b.s(t, "ad", "logon_ok", "Network logon to remote host", "T1021.002", False, dc=a["dc"], user=a["user"], src_ip=a["src_ip"], host=h["name"], logon_type=3)
         b.s(t + 5, "fortindr", "obs_flow", "SMB flow", src_ip=a["src_ip"], dst_ip=h["ip"], dst_port=445)
+        b.s(t + 6, "fortigate", "traffic_smb", "SMB session across the firewall", "", False, src_ip=a["src_ip"], dst_ip=h["ip"], user=a["user"], host=a["host"])
         t += 40
     b.s(t, "fortindr", "det_smb_lateral", "SMB lateral movement", "T1021.002", True, src_ip=a["src_ip"])
     b.s(t + 120, "ad", "proc_create", "Shadow copies deleted", "T1490", False, proc="vssadmin.exe", cmd="vssadmin.exe delete shadows /all /quiet", host=a["host"], user=a["user"], dc=a["host"])
@@ -107,6 +112,7 @@ def ransomware(A, r):
     b.s(t + 190, "fortindr", "det_ransomware", "Ransomware behavior on network", "T1486", True, src_ip=a["src_ip"], dst_ip=a["srv_ip"])
     b.s(t + 200, "forticlient", "ztna_deny", "ZTNA access denied for infected endpoint", "", False, ztna_tag="Malicious-File-Detected", **k)
     b.s(t + 210, "fortigate", "traffic_deny", "Infected host quarantined", "", False, **k)
+    for i in range(4): b.s(t + 215 + i * 6, "fortigate", "traffic_client_rst", "Connections reset after quarantine", "", False, **k)
     return b.steps
 
 
@@ -121,6 +127,8 @@ def phishing(A, r):
     b.s(20, "fortimail_ws", "detect_phish", "Phishing detected by FortiMail Workspace Security", "T1566.002", True, url=f"https://{a['c2_domain']}/login", **mail)
     b.s(300, "fortimail", "url_click", "User clicked phishing link", "T1204.001", True, url=f"https://{a['c2_domain']}/login", user=a["user"], src_ip=a["src_ip"], email_to=a["email_to"])
     b.s(302, "dns", "query", "DNS lookup of phishing site", domain=a["c2_domain"], src_ip=a["src_ip"])
+    b.s(303, "fortigate", "dns_redirect", "Phishing domain redirected to block page", "", False, domain=a["c2_domain"], user=a["user"], src_ip=a["src_ip"])
+    b.s(304, "fortigate", "webfilter_nod", "Newly observed domain blocked", "T1566.002", False, domain=a["c2_domain"], user=a["user"], src_ip=a["src_ip"])
     b.s(305, "fortigate", "webfilter", "Phishing site blocked by web filter", "", False, domain=a["c2_domain"], user=a["user"], src_ip=a["src_ip"])
     b.s(306, "paloalto", "threat_url", "URL filtering - phishing", "", False, domain=a["c2_domain"], user=a["user"], src_ip=a["src_ip"])
     b.s(900, "entra", "signin_risky", "Sign-in from anonymous/unfamiliar location after phish", "T1078.004", True, **geo_ctx(a["geo_b"]), user=a["user"], email_to=a["email_to"])
@@ -141,6 +149,7 @@ def data_leak(A, r):
     b.s(60, "m365", "file_download", "SharePoint file download", "T1530", False, **k)
     b.s(120, "fortidlp", "usb_copy", "Sensitive files copied to USB", "T1052.001", True, **k)
     b.s(300, "fortidlp", "cloud_upload", "Upload to personal cloud storage", "T1567.002", True, **k)
+    b.s(305, "fortigate", "appctrl_upload", "File upload to external site seen by application control", "T1567", False, bytes=r.randint(50000000, 200000000), dst_ip=r.choice(A["external_ips"]), **k)
     b.s(310, "fortigate", "traffic", "Large outbound transfer", "T1048", False, bytes=r.randint(200000000, 900000000), dst_ip=r.choice(A["external_ips"]), **k)
     b.s(320, "fortindr", "det_exfil", "Large outbound data transfer", "T1041", True, src_ip=a["src_ip"], dst_ip=r.choice(A["external_ips"]))
     b.s(400, "fortidlp", "email_exfil", "Sensitive data to personal email", "T1048.003", False, **k)
@@ -161,6 +170,9 @@ def ddos(A, r):
     for i in range(6): b.s(30 + i * 15, "cloudflare", "ddos_l7", "HTTP DDoS mitigated", "T1499.002", i == 0)
     for i in range(4): b.s(60 + i * 20, "fortigate", "ips", "DoS tool signature", "T1498", False, attack="HTTP.Server.Slowloris.DoS", src_ip=atk[i], dst_ip=a["srv_ip"], dst_port=80)
     for i in range(4): b.s(70 + i * 20, "paloalto", "traffic_deny", "Flood traffic denied", "", False, src_ip=atk[i], dst_ip=a["srv_ip"], dst_port=80)
+    for i in range(14):
+        b.s(25 + i * 6, "fortigate", "traffic_timeout" if i % 3 else "traffic_client_rst", "Half-open sessions timing out under load", "", False,
+            src_ip=atk[i % 4], dst_ip=a["srv_ip"], dst_port=80, user="")
     b.s(100, "fortindr", "det_scan", "Abnormal connection volume", "T1498", True, src_ip=atk[0])
     return b.steps
 
@@ -172,6 +184,9 @@ def ips_ndr(A, r):
     a = actor(A, r); b = B(a)
     b.s(0, "fortindr", "det_scan", "Internal port scan", "T1046", True, src_ip=a["src_ip"])
     b.s(10, "fortigate", "ips", "Exploit attempt blocked", "T1190", True, attack="Apache.Log4j.Error.Log.Remote.Code.Execution", src_ip=a["attacker_ip"], dst_ip=a["srv_ip"], dst_port=8080)
+    for i, sig in enumerate(["Apache.Struts.2.REST.Plugin.Remote.Code.Execution", "Bash.Function.Definitions.Remote.Code.Execution",
+                              "Web.Server.Password.Files.Access", "Novell.NetBasic.Scripting.Server.Directory.Traversal", "HTTP.URI.Script.XSS"]):
+        b.s(16 + i * 7, "fortigate", "ips_web_exploit", "Web exploit blocked: %s" % sig, "T1190", i == 0, attack=sig, src_ip=a["attacker_ip"], dst_ip=a["srv_ip"], dst_port=80)
     b.s(12, "paloalto", "threat_vuln", "Vulnerability exploit blocked", "T1190", False, attack="Apache Log4j RCE", src_ip=a["attacker_ip"], dst_ip=a["srv_ip"], dst_port=8080)
     b.s(14, "fortindr", "obs_suricata", "ET EXPLOIT Apache Log4j RCE", "T1190", False, attack="ET EXPLOIT Apache log4j RCE Attempt", src_ip=a["attacker_ip"], dst_ip=a["srv_ip"])
     for i in range(r.randint(8, 15)): b.s(60 + i * 3, "ad", "logon_fail", "Brute force failed logon", "T1110", i == 5, src_ip=a["attacker_ip"], user=a["user"], dc=a["dc"])
@@ -197,6 +212,9 @@ def impossible_travel(A, r):
     b.s(1500, "entra", "signin_risky", "Sign-in from %s (impossible travel)" % gb["city"], "T1078", True, **geo_ctx(gb), **base)
     b.s(1510, "okta", "login_ok", "Okta login from %s" % gb["city"], "T1078", False, **geo_ctx(gb), **base)
     b.s(1520, "crowdstrike", "idp_impossible_travel", "Falcon Identity: Impossible travel", "T1078", True, **geo_ctx(gb), **base)
+    b.s(2, "fortigate", "vpn_login_ok", "SSL VPN login from %s" % ga["city"], "", False, **geo_ctx(ga), **base)
+    for i in range(3): b.s(1490 + i * 3, "fortigate", "vpn_login_fail", "SSL VPN login failures from %s" % gb["city"], "T1110", i == 2, **geo_ctx(gb), **base)
+    b.s(1515, "fortigate", "vpn_login_ok", "SSL VPN login from %s (impossible travel)" % gb["city"], "T1078", True, **geo_ctx(gb), **base)
     b.s(1540, "fortisase", "ztna_deny", "Private access denied from new location", "", False, user=a["user"], src_ip=gb["ip"])
     b.s(1600, "m365", "mail_accessed", "Mailbox accessed from new location", "T1114", False, **geo_ctx(gb), email_to=a["email_to"])
     return b.steps
@@ -218,6 +236,9 @@ def priv_esc(A, r):
     b.s(660, "aws", "attach_admin", "AdministratorAccess attached", "T1098.003", True, **k)
     b.s(700, "auditd", "sudo_root", "sudo to root shell", "T1548.003", False, user=a["user"], host=a["srv"])
     b.s(710, "auditd", "useradd", "Local account created on Linux host", "T1136.001", False, user=a["user"], host=a["srv"])
+    for i in range(4): b.s(700 + i * 8, "fortigate", "admin_login_fail", "FortiGate admin login failed", "T1110", i == 3, **k)
+    b.s(740, "fortigate", "admin_login", "FortiGate admin login", "T1078", False, **k)
+    b.s(765, "fortigate", "config_change", "Firewall policy changed from deny to accept", "T1562.004", True, **k)
     b.s(760, "fortigate", "admin_priv", "FortiGate admin profile changed to super_admin", "T1098", True, **k)
     b.s(800, "ad", "log_cleared", "Security log cleared", "T1070.001", True, **k)
     return b.steps
@@ -235,6 +256,7 @@ def insider(A, r):
     b.s(400, "fortidlp", "bulk_download", "Bulk file access", "T1530", True, **k)
     b.s(500, "fortidlp", "usb_copy", "Files copied to USB", "T1052.001", True, **k)
     b.s(560, "fortidlp", "cloud_upload", "Upload to personal cloud", "T1567.002", True, **k)
+    b.s(580, "fortigate", "appctrl_upload", "Upload to personal cloud seen by application control", "T1567.002", False, bytes=r.randint(50000000, 300000000), **k)
     b.s(600, "auditd", "scp_exfil", "scp of data directory to external host", "T1048", False, user=a["user"], host=a["srv"])
     b.s(650, "fortidlp", "shadow_ai_paste", "Sensitive data pasted into AI", "T1567", True, ai_app=a["ai_app"], ai_domain=a["ai_domain"], **k)
     b.s(700, "fortigate", "traffic", "Large upload to personal storage", "", False, bytes=r.randint(100000000, 500000000), **k)
@@ -250,6 +272,7 @@ def ztna_violation(A, r):
     b.s(120, "forticlient", "ztna_tag_change", "Endpoint tag changed to Vulnerable", "", True, ztna_tag="Vulnerable-Software", **k)
     b.s(130, "forticlient", "ztna_deny", "Access denied: tag not allowed", "", True, ztna_tag="Vulnerable-Software", ztna_app="finance-erp", **k)
     b.s(300, "forticlient", "ztna_unmanaged", "Access from unmanaged device", "T1078", True, ztna_app="hr-portal", **k)
+    b.s(250, "forticlient", "web_blocked", "FortiClient blocked a malicious website", "T1189", False, **k)
     b.s(310, "fortisase", "ztna_deny", "SASE private access denied", "", False, ztna_app="hr-portal", **k)
     b.s(320, "fortigate", "traffic_deny", "Direct access attempt denied", "", False, **k)
     return b.steps

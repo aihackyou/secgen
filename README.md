@@ -85,6 +85,8 @@ Attack steps that matter are tagged with MITRE ATT&CK techniques where applicabl
 
 Each source has several event types. Open the **Devices** tab to read or edit the log template for any of them.
 
+**Realistic FortiGate and FortiClient traffic.** The FortiGate device has 35 event types, including traffic by outcome (accept, close, timeout, client-rst, server-rst, ip-conn, DNS, ping, SMB), application control (web browsing, social media, uploads), web filter (allowed, malicious, newly observed domain), IPS web-exploit signatures, antivirus and sandbox events, DNS botnet blocks, SSL VPN logins and admin changes. Background noise is weighted like a real FortiGate: mostly accepted and closed sessions with some timeouts and resets. The values were modelled on the mix seen in a FortiAnalyzer lab export. The attack scenarios (ransomware, phishing, data leak, DDoS, IPS and NDR, impossible travel, privilege escalation, insider, ZTNA) use these events at the matching steps.
+
 Two sources are generated in **two formats** at once, because the products that read them expect different ones:
 - **CrowdStrike Falcon:** JSON in the Falcon Streaming API form (what FortiSIEM pulls) and CEF over syslog (what FortiAnalyzer's built-in CrowdStrike parser reads).
 - **Active Directory:** Snare-style text and NXLog-style JSON (the form FortiAnalyzer's built-in Windows parser reads).

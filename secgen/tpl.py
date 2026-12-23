@@ -102,7 +102,7 @@ def defaults(A, r):
         "path": lambda: r.choice(["index.html", "login", "download", "api/v1/items"]), "file": lambda: r.choice(FILES),
         "sha256": lambda: "%064x" % r.getrandbits(256), "md5": lambda: "%032x" % r.getrandbits(128),
         "ai_app": lambda: ai["name"], "ai_domain": lambda: ai["domain"],
-        "attack": lambda: "HTTP.URI.SQL.Injection", "attackid": lambda: r.randint(10000, 60000), "dos_attack": lambda: "tcp_syn_flood",
+        "attack": lambda: r.choice(["Novell.NetBasic.Scripting.Server.Directory.Traversal", "Web.Server.Password.Files.Access", "Bash.Function.Definitions.Remote.Code.Execution", "Apache.Struts.2.REST.Plugin.Remote.Code.Execution", "Apache.Struts.2.DefaultActionMapper.Remote.Command.Execution", "Apache.Struts.2.ParametersInterceptor.Remote.Command.Execution", "HTTP.URI.Script.XSS", "Apache.Struts.2.OGNL.Script.Injection", "Php.Exe.Disclosure", "Adobe.XML.Entity.Injection", "HTTP.URI.SQL.Injection"]), "attackid": lambda: r.randint(10000, 60000), "dos_attack": lambda: "tcp_syn_flood",
         "dc": lambda: r.choice(dc)["name"], "ad_domain": lambda: A.get("ad_domain", "CORP"), "org": lambda: A.get("org", "Corp"), "org_domain": lambda: A.get("domain", "corp.example"),
         "logon_type": lambda: 3, "data_class": lambda: "Confidential", "ztna_app": lambda: r.choice(["hr-portal", "finance-erp", "git", "wiki"]),
         "ztna_tag": lambda: "Corporate-Managed", "sid": lambda: "%s%s" % (r.choice("abcdefgh"), "%012x" % r.getrandbits(48)),
