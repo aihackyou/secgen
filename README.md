@@ -79,13 +79,13 @@ Tips:
 Attack steps that matter are tagged with MITRE ATT&CK techniques where applicable.
 
 ## Supported sources
-**Fortinet:** FortiGate (traffic, IPS, DoS, AI application control, DNS and web filter, admin events), FortiClient ZTNA / EMS, FortiSASE, FortiMail, FortiMail Workspace Security, FortiDLP, FortiAIGate, FortiNDR Cloud.
+**Fortinet:** FortiGate (traffic, IPS, DoS, AI application control, DNS and web filter, admin events), FortiClient ZTNA / EMS, FortiSASE, FortiMail, FortiMail Workspace Security, FortiEDR, FortiWeb, FortiPAM, FortiADC, FortiDLP, FortiAIGate, FortiNDR Cloud and the FortiNDR appliance.
 
 **Third party:** Active Directory (Windows Security events, Snare and JSON), DNS, CrowdStrike Falcon (JSON and CEF), Palo Alto Networks PAN-OS, Microsoft Entra ID, Okta, Microsoft 365, AWS CloudTrail, Cloudflare, Zscaler, Linux auditd.
 
 Each source has several event types. Open the **Devices** tab to read or edit the log template for any of them.
 
-**Realistic FortiGate and FortiClient traffic.** The FortiGate device has 35 event types, including traffic by outcome (accept, close, timeout, client-rst, server-rst, ip-conn, DNS, ping, SMB), application control (web browsing, social media, uploads), web filter (allowed, malicious, newly observed domain), IPS web-exploit signatures, antivirus and sandbox events, DNS botnet blocks, SSL VPN logins and admin changes. Background noise is weighted like a real FortiGate: mostly accepted and closed sessions with some timeouts and resets. The values were modelled on the mix seen in a FortiAnalyzer lab export. The attack scenarios (ransomware, phishing, data leak, DDoS, IPS and NDR, impossible travel, privilege escalation, insider, ZTNA) use these events at the matching steps.
+**Realistic FortiGate and FortiClient traffic.** The FortiGate device has more than 50 event types, including traffic by outcome (accept, close, timeout, client-rst, server-rst, ip-conn, DNS, ping, SMB), application control (web browsing, social media, uploads), web filter (allowed, malicious, newly observed domain), IPS web-exploit signatures, antivirus and sandbox events, DNS botnet blocks, SSL VPN and IPsec events, SSL inspection anomalies, local traffic, REST API calls, SD-WAN SLA changes, routing and HA messages and admin changes. FortiWeb (WAF attacks and web traffic), FortiPAM (secret verification and password changes), FortiADC and the FortiNDR appliance (ML detections) follow the same approach. Background noise is weighted like a real FortiGate: mostly accepted and closed sessions with some timeouts and resets. The values were modelled on the mix seen in a FortiAnalyzer lab export. The attack scenarios (ransomware, phishing, data leak, DDoS, IPS and NDR, impossible travel, privilege escalation, insider, ZTNA) use these events at the matching steps.
 
 Two sources are generated in **two formats** at once, because the products that read them expect different ones:
 - **CrowdStrike Falcon:** JSON in the Falcon Streaming API form (what FortiSIEM pulls) and CEF over syslog (what FortiAnalyzer's built-in CrowdStrike parser reads).

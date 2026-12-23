@@ -89,6 +89,48 @@ D["fortigate"]["benign"] = (["traffic_accept"] * 35 + ["appctrl_web"] * 12 + ["a
                             ["traffic_timeout"] * 14 + ["webfilter_allow"] * 12 + ["traffic_close"] * 12 + ["traffic_client_rst"] * 4 +
                             ["traffic_server_rst"] + ["traffic_ip_conn"] + ["traffic_dns"] * 3 + ["traffic_ping"] * 3 + ["admin_login"])
 
+# --- FortiGate: VPN, SSL inspection, local traffic, REST API, SD-WAN, routing, HA, FortiLink -------------------------------
+# Modelled on the subtypes and messages in a FortiAnalyzer lab export. logid values are best effort.
+def _fge(logid, sub, level, desc, msg, extra=""):
+    return FG + ('logid="%s" type="event" subtype="%s" level="%s" vd="root" logdesc="%s" msg="%s" %s') % (logid, sub, level, desc, msg, extra)
+
+
+def _ssl(msg, sev, level, action="info", pattern="{{domain}}", kind="ssl-handshake"):
+    return (FGU + 'logid="1700062220" subtype="ssl" eventtype="%s" level="%s" action="%s" policyid={{choice:1|2|6}} sessionid={{session}} '
+            'srcip={{src_ip}} srcport={{src_port}} dstip={{dst_ip}} dstport=443 srcintf="port2" dstintf="port1" proto=6 service="SSL" '
+            'profile="cert-noblock" hostname="%s" msg="%s"') % (kind, level, action, pattern, msg)
+
+
+D["fortigate"]["events"].update({
+    "ssl_anomaly": ("medium", _ssl("Server certificate and SNI mismatched", "medium", "warning", action="info", kind="ssl-anomaly")),
+    "ssl_conn_failed": ("low", _ssl("Connection Failed", "low", "information", action="info", kind="ssl-anomaly")),
+    "traffic_local": ("low", FG + 'logid="0001000014" type="traffic" subtype="local" level="notice" vd="root" srcip={{src_ip}} srcport={{src_port}} srcintf="port1" srcintfrole="wan" dstip=10.20.0.1 dstport={{choice:22|443|8443|161}} dstintf="root" dstintfrole="undefined" sessionid={{session}} proto=6 action="accept" policyid=0 service="{{choice:SSH|HTTPS|SNMP}}" trandisp="noop" duration={{int:1-120}} sentbyte={{bytes}} rcvdbyte={{rbytes}} sentpkt={{pkts}} rcvdpkt={{pkts}}'),
+    "ipsec_negotiate": ("low", _fge("0101037127", "vpn", "notice", "Negotiate IPsec phase 1", "negotiate IPsec phase 1", 'action="negotiate" remip={{src_ip}} locip=10.20.0.1 remport=500 locport=500 outintf="port1" cookies="{{hex:16}}" user="N/A" group="N/A" vpntunnel="SITE-B" status="success" init="remote" mode="main" dir="inbound" stage=1 role="responder"')),
+    "ipsec_error": ("medium", _fge("0101037124", "vpn", "error", "IPsec phase 1 error", "IPsec phase 1 error", 'action="negotiate" remip={{src_ip}} locip=10.20.0.1 remport=500 locport=500 outintf="port1" cookies="{{hex:16}}" user="N/A" group="N/A" vpntunnel="SITE-B" status="negotiate_error" reason="peer SA proposal not match local policy"')),
+    "ipsec_sa_deleted": ("low", _fge("0101037134", "vpn", "notice", "IPsec phase 1 SA deleted", "IPsec phase 1 SA deleted", 'action="delete_phase1_sa" remip={{src_ip}} locip=10.20.0.1 remport=500 locport=500 user="{{user}}" group="vpn-users" xauthuser="N/A" xauthgroup="N/A" vpntunnel="SITE-B"')),
+    "rest_api": ("low", _fge("0100047301", "rest-api", "information", "REST API request success", "REST API request success", 'user="{{choice:monitor-csf|api-admin|terraform}}" ui="https({{src_ip}})" method="GET" path="{{choice:vpn.ssl|system.status|firewall.policy}}" url="/api/v2/monitor/{{choice:vpn/ssl|system/status|firewall/policy}}" status="200"')),
+    "rest_api_priv": ("high", _fge("0100047301", "rest-api", "information", "REST API request success", "REST API request success", 'user="{{user}}" ui="https({{src_ip}})" method="PUT" path="system.admin" url="/api/v2/cmdb/system/admin/{{user2}}" status="200"')),
+    "sdwan_sla_down": ("medium", _fge("0113022933", "sdwan", "notice", "SDWAN SLA notification", "SDWAN SLA notification(Health Check SLA status. SLA failed due to consecutive probes failed.)", 'interface="port1" status="down" healthcheck="Router" slatargetid=1 latency=0.000 jitter=0.000 packetloss=100.000 mos="0.000" codec="g711" used_bandwidth="{{int:5-40}}.15Mbps"')),
+    "sdwan_sla_up": ("low", _fge("0113022923", "sdwan", "information", "SDWAN SLA information", "SDWAN SLA information(Health Check SLA status.)", 'interface="port1" status="up" healthcheck="Router" slatargetid=1 latency={{int:5-60}}.000 jitter={{int:0-9}}.000 packetloss=0.000 mos="4.404" codec="g711" used_bandwidth="{{int:5-40}}.15Mbps"')),
+    "router_ospf": ("low", _fge("0100020304", "router", "warning", "Routing log warning", "Routing log warning(OSPF: RECV[DD]: From 10.20.0.3 via port2:10.20.0.1: packet duplicated (Slave))")),
+    "ha_cmd": ("low", _fge("0108035018", "ha", "information", "HA secondary received CLI commands", "HA secondary received CLI commands(Received CMD from ip:169.254.0.2 vdom:root type:1, msg_type:66)", 'user="ha_daemon" ui="ha_daemon"')),
+    "fortilink_peer": ("low", _fge("0100032624", "switch-controller", "information", "Fortilink Switch new peer detected", "Fortilink Switch new peer detected(New peer () detected on port (port{{int:1-24}}))", 'user="Switch-Controller" ui="fortilinkd"')),
+})
+
+# More application control apps, grouped by category so that app and category stay consistent.
+D["fortigate"]["events"].update({
+    "appctrl_collab": ("low", _app("{{choice:Zoom|GoToMeeting|Microsoft.Portal|Slack}}", "Collaboration", "medium")),
+    "appctrl_video": ("low", _app("{{choice:YouTube|Netflix|Spotify}}", "Video/Audio", "elevated")),
+    "appctrl_storage": ("low", _app("{{choice:GitLab|Dropbox|Google.Drive}}", "Storage.Backup", "elevated")),
+    "appctrl_business": ("low", _app("{{choice:Salesforce|ServiceNow|Workday}}", "Business", "medium")),
+    "appctrl_voip": ("low", _app("{{choice:RingCentral|Webex.Teams|Skype}}", "VoIP", "medium")),
+    "appctrl_cloud": ("low", _app("Amazon.AWS", "Cloud.IT", "medium")),
+    "appctrl_update": ("low", _app("Microsoft.Windows.Update", "Update", "low", svc="HTTP", port=80)),
+})
+D["fortigate"]["benign"] = D["fortigate"]["benign"] + (["ssl_conn_failed"] * 4 + ["appctrl_collab"] * 3 + ["appctrl_video"] * 2 + ["appctrl_storage"] * 2 +
+        ["appctrl_business"] + ["appctrl_voip"] + ["appctrl_cloud"] + ["appctrl_update"] * 2 + ["traffic_local"] * 2 + ["rest_api"] * 2 +
+        ["sdwan_sla_up"] + ["ipsec_negotiate"] * 2 + ["fortilink_peer"])
+
 # ---------------------------------------------------------------- FortiClient / ZTNA
 FC = '<190>date={{ts_date}} time={{ts_time}} logver=1 devname="{{dev_name}}" devid="{{serial}}" '
 dev("forticlient", "Fortinet", "FortiClient ZTNA / EMS", "ZTNA", "kv", "syslog", "forticlient",
@@ -98,6 +140,8 @@ dev("forticlient", "Fortinet", "FortiClient ZTNA / EMS", "ZTNA", "kv", "syslog",
     "ztna_tag_change": ("high", FC + 'type="ztna" subtype="tag" level="warning" user="{{user}}" hostname="{{host}}" srcip={{src_ip}} oldtag="Corporate-Managed" ztnatag="{{ztna_tag}}" action="tag-update" msg="Endpoint tag changed to {{ztna_tag}}"'),
     "ztna_unmanaged": ("high", FC + 'type="ztna" subtype="access" level="warning" user="{{user}}" hostname="{{host}}" srcip={{src_ip}} gateway="ZTNA-GW-01" app="{{ztna_app}}" ztnatag="Unmanaged-Device" action="deny" posture="unknown" os="{{os}}" msg="Access attempt from unmanaged device"'),
 }, ["ztna_allow", "ztna_allow", "ztna_allow"])
+
+D["forticlient"]["events"]["ems_console_login"] = ("low", FC + 'type="event" subtype="ems-console" level="information" logid="0000000006" user="{{user}}" srcip={{src_ip}} msg="{{ad_domain}}\\{{user}} has logged in from {{src_ip}}."')
 
 # FortiClient endpoint traffic as seen in the lab export: application firewall (process, direction) and web filter records.
 _FCT = FC + 'type="traffic" subtype="%s" level="information" user="{{user}}" hostname="{{host}}" os="{{os}}" srcip={{src_ip}} srcport={{src_port}} dstip={{dst_ip}} dstport=%s proto=6 %s'
@@ -128,6 +172,61 @@ dev("fortimail", "Fortinet", "FortiMail", "Email", "kv", "syslog", "fortimail",
     "mail_virus": ("critical", FM + 'type="statistics" pri="alert" session_id="{{sid}}" client_name="{{mail_gw}}" client_ip="{{ext_ip}}" dst_ip="10.20.0.25" from="{{email_from}}" to="{{email_to}}" subject="{{subject}}" mailer="mta" resolved="FAIL" direction="in" virus="W32/Ransom.EV!tr" disposition="Reject" classifier="Virus" attachment="{{file}}" message_length={{int:20000-190000}}'),
     "url_click": ("high", FM + 'type="event" subtype="uriclick" pri="warning" session_id="{{sid}}" user="{{email_to}}" client_ip="{{src_ip}}" url="{{url}}" category="Phishing" action="Click through" msg="User clicked a rewritten URL later classified as malicious"'),
 }, ["mail_ok", "mail_ok", "mail_ok", "mail_spam"])
+
+# FortiMail: SMTP authentication failures (credential stuffing against the mail gateway), as seen in a lab export.
+D["fortimail"]["events"].update({
+    "smtp_auth_fail": ("medium", FM + 'type="statistics" pri="information" session_id="{{hex:6}}-{{hex:6}}" client_name="unknown" client_ip="{{ext_ip}}" dst_ip="10.20.0.25" from="{{choice:info|sales|admin|support|postmaster}}@{{org_domain}}" to="" subject="" mailer="mta" resolved="FAIL" direction="unknown" virus="" disposition="Reject" classifier="SMTP Auth Failure" policy_id="0:1:4:SYSTEM" message_length=0'),
+})
+
+# ---------------------------------------------------------------- FortiWeb (WAF)
+FWB = '<14>date={{ts_date}} time={{ts_time}} log_id=%s msg_id=000000{{int:100000-999999}} device_id="{{serial}}" vd="root" timezone="(GMT+0:00)UTC" type=%s subtype="%s" pri=%s '
+_FWB_REQ = ('proto=tcp service=%s action=%s policy="WEB_APPS_POLICY" src={{src_ip}} src_port={{src_port}} dst={{dst_ip}} dst_port=%d http_method=%s '
+            'http_url="/{{path}}" http_host="{{domain}}" http_agent="%s" http_session_id={{hex:20}} srccountry="{{country}}" '
+            'content_switch_name="none" server_pool_name="WEB_POOL" false_positive_mitigation="none" user_name="Unknown" monitor_status="Disabled" '
+            'http_refer="none" http_version="1.x" dev_id="none" %s')
+
+
+def _fwb_attack(logid, sub, pri, sev, action, sigclass, sigid, msg, agent="Mozilla/5.0"):
+    return (FWB % (logid, "attack", "waf_signature_detection", pri)) + 'severity_level=%s ' % sev + (_FWB_REQ % ("https", action, 443, "get", agent,
+            'signature_subclass="%s" signature_id="%s" msg="%s" trigger_policy=""' % (sigclass, sigid, msg)))
+
+
+dev("fortiweb", "Fortinet", "FortiWeb", "Web / WAF", "kv", "syslog", "fortiweb",
+    {"dev_name": "FWB-01", "serial": "FWBVM00000000001"}, {
+    "traffic_https": ("low", (FWB % ("30001000", "traffic", "https", "notice")) + (_FWB_REQ % ("https", "Pass", 443, "get", "Mozilla/5.0", 'http_status_code=200 msg="HTTPS get request from {{src_ip}}:{{src_port}} to {{dst_ip}}:443" cipher_suite="TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384"'))),
+    "traffic_http": ("low", (FWB % ("30001000", "traffic", "http", "notice")) + (_FWB_REQ % ("http", "Pass", 80, "get", "Mozilla/5.0", 'http_status_code=200 msg="HTTP get request from {{src_ip}}:{{src_port}} to {{dst_ip}}:80"'))),
+    "attack_sqli": ("high", _fwb_attack("20000008", "waf", "alert", "High", "Alert_Deny", "SQL Injection", "010000001", "SQL Injection triggered signature ID 010000001 of Signatures policy DEFAULT_SIGNATURES")),
+    "attack_xss": ("high", _fwb_attack("20000008", "waf", "alert", "High", "Alert_Deny", "Cross Site Scripting", "030000001", "Cross Site Scripting triggered signature ID 030000001 of Signatures policy DEFAULT_SIGNATURES")),
+    "attack_info_disclosure": ("medium", _fwb_attack("20000008", "waf", "alert", "Low", "Erase", "HTTP Header Leakage", "080200004", "Invalid HTTP Header triggered signature ID 080200004 of Signatures policy DEFAULT_SIGNATURES", agent="Go-http-client/1.1")),
+    "attack_bot": ("medium", (FWB % ("20000041", "attack", "waf_bot_detection", "alert")) + 'severity_level=Off ' + (_FWB_REQ % ("http", "Alert_Deny", 80, "get", "python-requests/2.31", 'signature_subclass="ML Based Bot Detection" signature_id="N/A" msg="Bot Detection Violation" trigger_policy=""'))),
+    "system_resource": ("low", (FWB % ("11005105", "event", "system", "notice")) + 'user=daemon ui=daemon action=check-resource status=failure msg="mem usage keep too high,mem({{int:70-90}})"'),
+}, ["traffic_https"] * 6 + ["traffic_http"] * 3 + ["system_resource"])
+
+# ---------------------------------------------------------------- FortiPAM
+dev("fortipam", "Fortinet", "FortiPAM", "Identity", "kv", "syslog", "fortipam",
+    {"dev_name": "FPAM-01", "serial": "FPAVM00000000001"}, {
+    "pwd_verify": ("low", FG + 'logid="0102043001" type="secret" subtype="pwd-chg" level="information" vd="root" action="success" logdesc="Password verification succeeded." msg="Password verification succeeded." secretname="{{choice:linux-root|svc-backup|dc-admin}}" secretid={{int:10-80}} target="{{dst_ip}}" folder="Servers" user="administrator" useragent="Timer" secrettemplate="{{choice:SSH Password (Unix)|Windows Domain Account}}"'),
+    "pwd_change": ("medium", FG + 'logid="0102043002" type="secret" subtype="pwd-chg" level="notice" vd="root" action="success" logdesc="Password changed." msg="Password changed." secretname="{{choice:linux-root|svc-backup|dc-admin}}" secretid={{int:10-80}} target="{{dst_ip}}" folder="Servers" user="{{user}}" useragent="web" secrettemplate="{{choice:SSH Password (Unix)|Windows Domain Account}}"'),
+    "pwd_verify_fail": ("high", FG + 'logid="0102043003" type="secret" subtype="pwd-chg" level="warning" vd="root" action="failure" logdesc="Password verification failed." msg="Password verification failed." secretname="{{choice:linux-root|svc-backup|dc-admin}}" secretid={{int:10-80}} target="{{dst_ip}}" folder="Servers" user="administrator" useragent="Timer" reason="authentication failed on target"'),
+    "wad_ssl_alert": ("low", FG + 'logid="0108043200" type="event" subtype="wad" level="error" vd="root" logdesc="SSL Alert sent" msg="SSL Alert sent" action="send" srcip=0.0.0.0 srcport=0 dstip={{dst_ip}} dstport={{src_port}} policyid=0 sessionid=0'),
+    "endpoint_api_error": ("low", FG + 'logid="0108043201" type="event" subtype="endpoint" level="warning" vd="root" logdesc="Endpoint sync issue" msg="Issue in reply of REST API call to api/v1/report/fct/avatar with description REST API to get updates about avatars.. cURL result: (35)SSL connect error" url="https://ems.corp.example/api/v1/report/fct/avatar"'),
+    "system_perf": ("low", FG + 'logid="0100040704" type="event" subtype="system" level="notice" vd="root" logdesc="System performance statistics" action="perf-stats" msg="Performance statistics: average CPU: {{int:0-30}}, memory: {{int:3-40}}, concurrent sessions: {{int:10-120}}, setup-rate: {{int:0-9}}" cpu={{int:0-30}} mem={{int:3-40}}'),
+}, ["wad_ssl_alert"] * 3 + ["pwd_verify"] * 4 + ["system_perf"])
+
+# ---------------------------------------------------------------- FortiNDR (appliance, ML detections over syslog)
+dev("fortindr_app", "Fortinet", "FortiNDR (appliance)", "NDR", "kv", "syslog", "fortindr",
+    {"dev_name": "FNDR-APP-01", "serial": "FAIVM00000000001"}, {
+    "ml_detect": ("medium", '<14>date={{ts_date}} time={{ts_time}} devname="{{dev_name}}" devid="{{serial}}" logid="0607000001" type="ndr" subtype="ML" level="{{choice:low|medium|high}}" srcip={{src_ip}} srcport={{src_port}} dstip={{dst_ip}} dstport={{dst_port}} proto="TCP" service="{{choice:Other|HTTPS|SMB|DNS}}" sessionid={{int:1000000-9999999}} action="detected" category="threat" ndrtag="{{choice:ndr_ml_other|ndr_ml_botnet|ndr_ml_scan|ndr_ml_exfil}}" msg="{{choice:Destination Device IP|Anomalous connection pattern|Suspected command and control}}"'),
+    "ml_botnet": ("high", '<14>date={{ts_date}} time={{ts_time}} devname="{{dev_name}}" devid="{{serial}}" logid="0607000001" type="ndr" subtype="ML" level="high" srcip={{src_ip}} srcport={{src_port}} dstip={{dst_ip}} dstport=443 proto="TCP" service="HTTPS" sessionid={{int:1000000-9999999}} action="detected" category="threat" ndrtag="ndr_ml_botnet" msg="Suspected command and control"'),
+    "perf_stats": ("low", '<14>date={{ts_date}} time={{ts_time}} devname="{{dev_name}}" devid="{{serial}}" logid="0408000001" type="event" subtype="perf-stats" level="information" msg="Performance statistics" cpu={{int:3-60}} mem={{int:8-70}} disk={{int:0-40}}'),
+}, ["ml_detect", "perf_stats"])
+
+# ---------------------------------------------------------------- FortiADC
+dev("fortiadc", "Fortinet", "FortiADC", "Network", "kv", "syslog", "fortiadc",
+    {"dev_name": "FADC-01", "serial": "FADVM00000000001"}, {
+    "admin_login": ("low", '<14>date={{ts_date}} time={{ts_time}} log_id=0001000000 type=event subtype=admin pri=information trigger_policy=Admin user={{user}} ui=GUI({{src_ip}}) action=login status=success reason=none msg="User {{user}} login successfully from {{src_ip}}"'),
+    "admin_login_fail": ("medium", '<14>date={{ts_date}} time={{ts_time}} log_id=0001000001 type=event subtype=admin pri=warning trigger_policy=Admin user={{user}} ui=GUI({{src_ip}}) action=login status=failure reason=passwd_invalid msg="User {{user}} login failed from {{src_ip}}"'),
+}, ["admin_login"])
 
 # ---------------------------------------------------------------- FortiMail Workspace Security (CEF over syslog)
 # Matches the FortiMail Workspace parser on FortiAnalyzer:
