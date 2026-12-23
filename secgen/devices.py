@@ -214,7 +214,7 @@ dev("fortipam", "Fortinet", "FortiPAM", "Identity", "kv", "syslog", "fortipam",
 }, ["wad_ssl_alert"] * 3 + ["pwd_verify"] * 4 + ["system_perf"])
 
 # ---------------------------------------------------------------- FortiNDR (appliance, ML detections over syslog)
-dev("fortindr_app", "Fortinet", "FortiNDR (appliance)", "NDR", "kv", "syslog", "fortindr",
+dev("fortindr_app", "Fortinet", "FortiNDR", "NDR", "kv", "syslog", "fortindr",
     {"dev_name": "FNDR-APP-01", "serial": "FAIVM00000000001"}, {
     "ml_detect": ("medium", '<14>date={{ts_date}} time={{ts_time}} devname="{{dev_name}}" devid="{{serial}}" logid="0607000001" type="ndr" subtype="ML" level="{{choice:low|medium|high}}" srcip={{src_ip}} srcport={{src_port}} dstip={{dst_ip}} dstport={{dst_port}} proto="TCP" service="{{choice:Other|HTTPS|SMB|DNS}}" sessionid={{int:1000000-9999999}} action="detected" category="threat" ndrtag="{{choice:ndr_ml_other|ndr_ml_botnet|ndr_ml_scan|ndr_ml_exfil}}" msg="{{choice:Destination Device IP|Anomalous connection pattern|Suspected command and control}}"'),
     "ml_botnet": ("high", '<14>date={{ts_date}} time={{ts_time}} devname="{{dev_name}}" devid="{{serial}}" logid="0607000001" type="ndr" subtype="ML" level="high" srcip={{src_ip}} srcport={{src_port}} dstip={{dst_ip}} dstport=443 proto="TCP" service="HTTPS" sessionid={{int:1000000-9999999}} action="detected" category="threat" ndrtag="ndr_ml_botnet" msg="Suspected command and control"'),

@@ -79,7 +79,7 @@ Tips:
 Attack steps that matter are tagged with MITRE ATT&CK techniques where applicable.
 
 ## Supported sources
-**Fortinet:** FortiGate (traffic, IPS, DoS, AI application control, DNS and web filter, admin events), FortiClient ZTNA / EMS, FortiSASE, FortiMail, FortiMail Workspace Security, FortiEDR, FortiWeb, FortiPAM, FortiADC, FortiDLP, FortiAIGate, FortiNDR Cloud and the FortiNDR appliance.
+**Fortinet:** FortiGate (traffic, IPS, DoS, AI application control, DNS and web filter, admin events), FortiClient ZTNA / EMS, FortiSASE, FortiMail, FortiMail Workspace Security, FortiEDR, FortiWeb, FortiPAM, FortiADC, FortiDLP, FortiAIGate, FortiNDR (appliance, ML detections) and FortiNDR Cloud (detections and events through the API).
 
 **Third party:** Active Directory (Windows Security events, Snare and JSON), DNS, CrowdStrike Falcon (JSON and CEF), Palo Alto Networks PAN-OS, Microsoft Entra ID, Okta, Microsoft 365, AWS CloudTrail, Cloudflare, Zscaler, Linux auditd.
 

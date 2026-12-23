@@ -91,6 +91,8 @@ def ransomware(A, r):
     b.s(128, "fortigate", "dnsfilter", "Malicious domain query", "", False, domain=a["c2_domain"], **k)
     b.s(129, "fortigate", "dns_botnet", "DNS botnet C&C domain blocked", "T1071.004", False, domain=a["c2_domain"], dst_ip=a["c2_ip"], **k)
     b.s(131, "fortigate", "ssl_anomaly", "SSL certificate and SNI mismatch on C2 channel", "T1573", False, domain=a["c2_domain"], dst_ip=a["c2_ip"], **k)
+    b.s(165, "fortindr_app", "ml_botnet", "FortiNDR ML: suspected command and control", "T1071", True, src_ip=a["src_ip"], dst_ip=a["c2_ip"])
+    b.s(215, "fortindr_app", "ml_detect", "FortiNDR ML: anomalous internal connection", "T1021", False, src_ip=a["src_ip"])
     b.s(130, "fortigate", "webfilter_malicious", "Malicious website request blocked", "T1189", False, domain=a["c2_domain"], dst_ip=a["c2_ip"], **k)
     b.s(134, "fortigate", "av_blocked", "Malicious macro document blocked by antivirus", "T1204.002", True, file="Invoice_8841.xlsm", domain=a["c2_domain"], dst_ip=a["c2_ip"], **k)
     b.s(138, "fortigate", "sandbox_submit", "Suspicious file submitted to FortiSandbox", "", False, file="Invoice_8841.xlsm", domain=a["c2_domain"], dst_ip=a["c2_ip"], **k)
@@ -160,6 +162,7 @@ def data_leak(A, r):
     b.s(305, "fortigate", "appctrl_upload", "File upload to external site seen by application control", "T1567", False, bytes=r.randint(50000000, 200000000), dst_ip=r.choice(A["external_ips"]), **k)
     b.s(310, "fortigate", "traffic", "Large outbound transfer", "T1048", False, bytes=r.randint(200000000, 900000000), dst_ip=r.choice(A["external_ips"]), **k)
     b.s(312, "fortigate", "dlp_cc_block", "FortiGate DLP blocked credit card numbers", "T1048", True, **k)
+    b.s(316, "fortindr_app", "ml_detect", "FortiNDR ML: anomalous outbound transfer", "T1048", True, src_ip=a["src_ip"], dst_ip=r.choice(A["external_ips"]))
     b.s(314, "fortigate", "dlp_ssn_log", "FortiGate DLP logged SSN pattern leaving the network", "T1048", False, **k)
     b.s(330, "fortimail", "mail_out_big", "Large attachment sent to a personal mailbox", "T1567", False, **k)
     b.s(320, "fortindr", "det_exfil", "Large outbound data transfer", "T1041", True, src_ip=a["src_ip"], dst_ip=r.choice(A["external_ips"]))
@@ -187,6 +190,7 @@ def ddos(A, r):
     for i in range(5): b.s(40 + i * 12, "fortiweb", "traffic_http" if i % 2 else "traffic_https", "Flood of web requests reaching WAF", "", False, src_ip=atk[i % 4], dst_ip=a["srv_ip"])
     b.s(120, "fortigate", "sdwan_sla_down", "WAN link SLA failed under load", "T1498", False)
     b.s(125, "fortiweb", "system_resource", "FortiWeb memory pressure", "", False)
+    b.s(90, "fortindr_app", "ml_detect", "FortiNDR ML: abnormal connection pattern", "T1498", False, src_ip=atk[1])
     b.s(100, "fortindr", "det_scan", "Abnormal connection volume", "T1498", True, src_ip=atk[0])
 
     return b.steps
