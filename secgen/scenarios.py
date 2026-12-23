@@ -92,11 +92,15 @@ def ransomware(A, r):
     b.s(134, "fortigate", "av_blocked", "Malicious macro document blocked by antivirus", "T1204.002", True, file="Invoice_8841.xlsm", domain=a["c2_domain"], dst_ip=a["c2_ip"], **k)
     b.s(138, "fortigate", "sandbox_submit", "Suspicious file submitted to FortiSandbox", "", False, file="Invoice_8841.xlsm", domain=a["c2_domain"], dst_ip=a["c2_ip"], **k)
     b.s(150, "crowdstrike", "det_macro", "Office spawned PowerShell", "T1059.001", True, **k)
+    b.s(152, "fortiedr", "script_exec", "FortiEDR blocked a suspicious script launched by Office", "T1059.001", True, **k)
+    b.s(155, "fortiedr", "malicious_file", "FortiEDR blocked a malicious dropped file", "T1204.002", False, **k)
+    b.s(158, "fortiedr", "c2_connect", "FortiEDR blocked a connection to a suspicious destination", "T1071.001", False, dst_ip=a["c2_ip"], **k)
     b.s(160, "fortigate", "ips", "C2 communication blocked", "T1071.001", True, attack="Botnet.C&C.Communication", dst_ip=a["c2_ip"], **k)
     b.s(170, "paloalto", "threat_spyware", "C2 traffic dropped", "T1071.001", False, dst_ip=a["c2_ip"], domain=a["c2_domain"], **k)
     for i in range(6): b.s(200 + i * 60, "fortindr", "obs_flow", "Beacon flow", dst_ip=a["c2_ip"], src_ip=a["src_ip"], dst_port=443)
     b.s(420, "fortindr", "det_c2_beacon", "Suspicious HTTP beaconing", "T1071.001", True, dst_ip=a["c2_ip"], domain=a["c2_domain"], src_ip=a["src_ip"])
     b.s(600, "crowdstrike", "det_cred_dump", "LSASS credential dumping", "T1003.001", True, **k)
+    b.s(601, "fortiedr", "cred_dump", "FortiEDR blocked LSASS memory read", "T1003.001", False, **k)
     b.s(605, "ad", "special_priv", "Special privileges assigned", "", False, dc=a["dc"], user=a["user"])
     t = 700
     for h in r.sample(a["other_hosts"], min(6, len(a["other_hosts"]))):
@@ -108,6 +112,7 @@ def ransomware(A, r):
     b.s(t + 120, "ad", "proc_create", "Shadow copies deleted", "T1490", False, proc="vssadmin.exe", cmd="vssadmin.exe delete shadows /all /quiet", host=a["host"], user=a["user"], dc=a["host"])
     b.s(t + 125, "crowdstrike", "det_shadow_delete", "Inhibit system recovery", "T1490", True, **k)
     b.s(t + 180, "crowdstrike", "det_ransomware", "Ransomware encryption detected", "T1486", True, sev="critical", **k)
+    b.s(t + 181, "fortiedr", "ransomware", "FortiEDR blocked file encryption", "T1486", False, **k)
     b.s(t + 185, "forticlient", "ztna_tag_change", "Endpoint tagged Malicious-File-Detected", "", True, ztna_tag="Malicious-File-Detected", **k)
     b.s(t + 190, "fortindr", "det_ransomware", "Ransomware behavior on network", "T1486", True, src_ip=a["src_ip"], dst_ip=a["srv_ip"])
     b.s(t + 200, "forticlient", "ztna_deny", "ZTNA access denied for infected endpoint", "", False, ztna_tag="Malicious-File-Detected", **k)

@@ -272,6 +272,41 @@ dev("fortindr_ev", "Fortinet", "FortiNDR Cloud (detection events)", "NDR", "json
 }, [])
 D["fortindr"]["twin"] = "fortindr_ev"
 
+# ---------------------------------------------------------------- FortiEDR (syslog, plain "Field: value;" format)
+# Field order follows the FortiEDR syslog message reference (security event): Organization, Organization ID, Event ID, Raw Data ID,
+# Device Name, Device State, Operating System, Process Name, Process Path, Process Type, Severity, Classification, Destination,
+# First Seen, Last Seen, Action, Count, Certificate, Rules List, Users, MAC Address, Script, Script Path, Autonomous System,
+# Country, Process Hash, Source IP. Rule names are examples in the FortiEDR style (best effort).
+def _edr(proc, path, sev, cls, dest, action, rules, script="", spath="", cert="no", asn="N/A", country="N/A", ptype="64bit"):
+    return ('<14>{{ts_syslog}} fortiedr Organization: {{org}}; Organization ID: 156646; Event ID: {{int:100000-999999}}; '
+            'Raw Data ID: {{int:1000000000-1999999999}}; Device Name: {{host}}; Device State: Running; Operating System: {{choice:Windows 10 Pro|Windows 11 Pro|Windows Server 2019}}; '
+            'Process Name: %s; Process Path: %s; Process Type: %s; Severity: %s; Classification: %s; Destination: %s; '
+            'First Seen: {{ts_edr}}; Last Seen: {{ts_edr}}; Action: %s; Count: {{int:1-8}}; Certificate: %s; Rules List: %s; '
+            'Users: {{ad_domain}}\\{{user}}; MAC Address: 00:50:56:{{hex:2}}:{{hex:2}}:{{hex:2}}; Script: %s; Script Path: %s; '
+            'Autonomous System: %s; Country: %s; Process Hash: {{sha256}}; Source IP: {{src_ip}}') % (
+        proc, path, ptype, sev, cls, dest, action, cert, rules, script, spath, asn, country)
+
+
+dev("fortiedr", "Fortinet", "FortiEDR", "Endpoint", "text", "syslog", "fortiedr",
+    {"dev_name": "FEDR-Core", "serial": "FEDR000000000001"}, {
+    "script_exec": ("high", _edr("powershell.exe", "\\Device\\HarddiskVolume3\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe", "High",
+                                 "Suspicious", "Process Creation", "Blocked", "Suspicious Script Execution - Office spawned a script host",
+                                 script="invoice.ps1", spath="\\Device\\HarddiskVolume3\\Users\\Public\\Downloads\\invoice.ps1")),
+    "cred_dump": ("critical", _edr("rundll32.exe", "\\Device\\HarddiskVolume3\\Windows\\System32\\rundll32.exe", "Critical",
+                                   "Malicious", "Memory Read", "Blocked", "Credential Theft - LSASS memory read")),
+    "ransomware": ("critical", _edr("{{choice:svchost.exe|updater.exe|winlogon32.exe}}", "\\Device\\HarddiskVolume3\\Users\\Public\\{{file}}", "Critical",
+                                    "Malicious", "File Modification", "Blocked", "File Encryptor - Suspicious file modification")),
+    "malicious_file": ("high", _edr("{{file}}", "\\Device\\HarddiskVolume3\\Users\\Public\\Downloads\\{{file}}", "High", "Malicious",
+                                    "File Creation", "Blocked", "Malicious File Detected - known malware")),
+    "c2_connect": ("high", _edr("{{choice:svchost.exe|msedge.exe|updater.exe}}", "\\Device\\HarddiskVolume3\\Windows\\System32\\svchost.exe", "High",
+                                "Suspicious", "Socket Connect", "Blocked", "Communication Control - connection to a suspicious destination",
+                                asn="AS-CHOOPA", country="United States")),
+    "pup": ("low", _edr("{{choice:toolbar.exe|coupon_helper.exe}}", "\\Device\\HarddiskVolume3\\Users\\Public\\Downloads\\toolbar.exe", "Low", "PUP",
+                        "File Creation", "Logged", "PUP - potentially unwanted program")),
+    "inconclusive": ("low", _edr("{{choice:chrome.exe|teams.exe|code.exe}}", "\\Device\\HarddiskVolume3\\Program Files\\App\\app.exe", "Low", "Inconclusive",
+                                 "Process Creation", "Logged", "Unmapped Executable Memory - low confidence", cert="yes")),
+}, ["inconclusive", "inconclusive", "pup"])
+
 # ---------------------------------------------------------------- Active Directory (Windows Security, Snare style)
 AD = '<13>{{ts_syslog}} {{dc}} MSWinEventLog\t1\tSecurity\t{{int:100000-999999}}\t{{ts_snare}}\t'
 ADH = '\tMicrosoft-Windows-Security-Auditing\t{{user}}\tN/A\t'

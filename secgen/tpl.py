@@ -78,6 +78,7 @@ def _ts(name, t):
     if name == "ts_epoch_ns": return str(int(t.timestamp() * 1e9))
     if name == "ts_pan": return t.strftime("%Y/%m/%d %H:%M:%S")
     if name == "ts_snare": return f"{DOW[t.weekday()]} {MON[t.month-1]} {t.day:02d} {t:%H:%M:%S %Y}"
+    if name == "ts_edr": return f"{t.day:02d}-{MON[t.month-1]}-{t.year}, {t:%H:%M:%S}"
     if name == "ts_cef": return f"{MON[t.month-1]} {t.day:02d} {t.year} {t:%H:%M:%S}"
     return None
 
