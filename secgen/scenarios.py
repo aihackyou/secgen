@@ -229,6 +229,7 @@ def ips_ndr(A, r):
     b.s(12, "paloalto", "threat_vuln", "Vulnerability exploit blocked", "T1190", False, attack="Apache Log4j RCE", src_ip=a["attacker_ip"], dst_ip=a["srv_ip"], dst_port=8080)
     for i, ev in enumerate(["attack_sqli", "attack_xss", "attack_info_disclosure", "attack_bot"]):
         b.s(18 + i * 9, "fortiweb", ev, "FortiWeb WAF detection: %s" % ev.replace("attack_", ""), "T1190", i == 0, src_ip=a["attacker_ip"], dst_ip=a["srv_ip"])
+    for i, ev in enumerate(["waf_sqli", "waf_xss", "waf_traversal", "waf_url_protect"]): b.s(20 + i * 8, "fortiadc", ev, "FortiADC WAF blocked %s" % ev[4:], "T1190", i == 0, src_ip=a["attacker_ip"])
     b.s(30, "fortiadc", "admin_login_fail", "FortiADC admin login failed", "T1110", False, user=a["user"], src_ip=a["attacker_ip"])
     b.s(705, "fortindr_app", "ml_botnet", "FortiNDR ML: suspected command and control", "T1071", True, src_ip=a["src_ip"], dst_ip=a["c2_ip"])
     b.s(710, "fortigate", "ssl_anomaly", "SSL certificate and SNI mismatch", "T1573", False, src_ip=a["src_ip"], dst_ip=a["c2_ip"], domain=a["c2_domain"])

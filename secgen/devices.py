@@ -222,11 +222,40 @@ dev("fortindr_app", "Fortinet", "FortiNDR", "NDR", "kv", "syslog", "fortindr",
 }, ["ml_detect", "perf_stats"])
 
 # ---------------------------------------------------------------- FortiADC
+# Native key=value layout taken from a FortiADC WAF log export (log_id 0202006007, type=attack subtype=waf). Only the URL
+# Protection event was in the sample; the other attack modules, their ids and the admin events are best effort.
+_T = "\t\t"
+_ADC_HDR = ('date={{ts_date}} time={{ts_time}} log_id=%s type=attack subtype=waf pri=alert vd=root msg_id={{int:4300000-4600000}} count=1 severity=%s '
+            'proto=6 service=https src={{src_ip}} src_port={{src_port}} dst=10.20.7.{{int:20-60}} dst_port=443 policy={{choice:DEMO|WEB-PORTAL|API-GW}} action=%s '
+            'sigid=%s owasp_top10=%s subcat=%s http_method=%s http_host=%s http_url=%s user_agent=%s ')
+_ADC_PKT = 'pkt_hdr=Accept-Encoding: gzip, deflate' + _T + 'Accept: */*' + _T + 'Connection: keep-alive' + _T + ' '
+_ADC_TAIL = 'srccountry=Reserved dstcountry=Reserved msg="Attack ID: %s Module: "%s" Check Type: "%s" Desc: "%s""'
+
+
+def _adc(sev, action, sigid, owasp, sub, method, host, url, ua, module, check, desc, matched):
+    return (_ADC_HDR % ("0202006007", sev, action, sigid, owasp, sub, method, host, url, ua)) + _ADC_PKT + \
+        'matched_part=' + matched + ' ' + (_ADC_TAIL % (sigid, module, check, desc))
+
+
+_ADC_ADMIN = '<14>date={{ts_date}} time={{ts_time}} log_id=0001000%s type=event subtype=admin pri=%s trigger_policy=Admin user=%s ui=GUI({{src_ip}}) action=login status=%s reason=%s msg="%s"'
+
 dev("fortiadc", "Fortinet", "FortiADC", "Network", "kv", "syslog", "fortiadc",
     {"dev_name": "FADC-01", "serial": "FADVM00000000001"}, {
-    "admin_login": ("low", '<14>date={{ts_date}} time={{ts_time}} log_id=0001000000 type=event subtype=admin pri=information trigger_policy=Admin user={{user}} ui=GUI({{src_ip}}) action=login status=success reason=none msg="User {{user}} login successfully from {{src_ip}}"'),
-    "admin_login_fail": ("medium", '<14>date={{ts_date}} time={{ts_time}} log_id=0001000001 type=event subtype=admin pri=warning trigger_policy=Admin user={{user}} ui=GUI({{src_ip}}) action=login status=failure reason=passwd_invalid msg="User {{user}} login failed from {{src_ip}}"'),
-}, ["admin_login"])
+    "waf_url_protect": ("high", _adc("high", "deny", "1030010001", "A1:2021-Broken Access Control", "waf_url_protect", "GET", "{{choice:unknown|10.20.7.32}}", "/",
+                                     "{{choice:python-requests/2.32.4|Panopta v1.1|curl/8.5.0}}", "URL Protection", "URL Access Rule", "Request URL Pattern Violation",
+                                     '{"14":{"0":{"0":{"h":0,"c":"https:..."},"1":{"h":1,"c":"/"}}}}')),
+    "waf_sqli": ("high", _adc("high", "deny", "1010010001", "A03:2021-Injection", "waf_sql_injection", "GET", "10.20.7.32", "/search?q=1%27%20OR%20%271%27=%271",
+                              "{{choice:sqlmap/1.7|python-requests/2.32.4|Mozilla/5.0}}", "Web Attack Signature", "SQL Injection", "SQL Injection Detected",
+                              '{"3":{"0":{"0":{"h":0,"c":"1\' OR \'1\'=\'1"}}}}')),
+    "waf_xss": ("high", _adc("high", "deny", "1010020001", "A03:2021-Injection", "waf_xss", "GET", "10.20.7.32", "/comment?text=%3Cscript%3Ealert(1)%3C/script%3E",
+                             "Mozilla/5.0", "Web Attack Signature", "Cross Site Scripting", "Cross Site Scripting Detected",
+                             '{"3":{"0":{"0":{"h":0,"c":"<script>alert(1)</script>"}}}}')),
+    "waf_traversal": ("high", _adc("high", "deny", "1010030001", "A01:2021-Broken Access Control", "waf_path_traversal", "GET", "10.20.7.32", "/download?file=../../../../etc/passwd",
+                                   "curl/8.5.0", "Web Attack Signature", "Path Traversal", "Directory Traversal Detected",
+                                   '{"3":{"0":{"0":{"h":0,"c":"../../../../etc/passwd"}}}}')),
+    "admin_login": ("low", _ADC_ADMIN % ("000", "information", "readonly", "success", "none", "User readonly login successfully from GUI({{src_ip}})")),
+    "admin_login_fail": ("medium", _ADC_ADMIN % ("001", "warning", "{{user}}", "failure", "passwd_invalid", "User {{user}} login failed from GUI({{src_ip}})")),
+}, ["admin_login"] + ["waf_url_protect"])
 
 # FortiGate DLP (feeds the "DLP Violation" and "Sensitive Data Detected" tiles of the FAZ Gen AI dashboards)
 def _dlp(sensor, filt, action, level, sev, direction="outgoing", svc="HTTPS", extra=""):
