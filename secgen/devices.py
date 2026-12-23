@@ -257,6 +257,47 @@ D["fortimail"]["events"].update({
 })
 D["fortimail"]["benign"] = ["mail_ok"] * 8 + ["mail_out"] * 3 + ["mail_spam"] * 3 + ["mail_newsletter"] * 2 + ["mail_adult", "mail_url_attack", "mail_attach_attack", "mail_impersonation"]
 
+# ---------------------------------------------------------------- FortiSandbox
+# Best-effort native format (key=value syslog). The same file name and hash can be passed from FortiGate and FortiMail events.
+FSB = '<14>date={{ts_date}} time={{ts_time}} devname="{{dev_name}}" device_id="{{serial}}" logid="%s" type="%s" subtype="%s" pri="%s" '
+
+
+def _fsb_job(rating, verdict, pri, family, extra=""):
+    return (FSB % ("0100106001", "event", "job", pri)) + (
+        'jobid="{{int:1000000-9999999}}" submit_type="{{choice:FortiGate|FortiMail|FortiClient|On-Demand}}" src="{{src_ip}}" user="{{user}}" '
+        'filename="{{file}}" sha256="{{sha256}}" md5="{{md5}}" filetype="{{choice:exe|doc|xls|pdf|js|dll|zip}}" filesize={{int:20000-9000000}} '
+        'rating="%s" verdict="%s" malware_name="%s" scan_time={{int:20-300}} vm_type="{{choice:Win10x64|Win11x64|Linux}}" msg="Scan job finished" %s') % (rating, verdict, family, extra)
+
+
+dev("fortisandbox", "Fortinet", "FortiSandbox", "Sandbox", "kv", "syslog", "fortisandbox",
+    {"dev_name": "FSA-01", "serial": "FSAVM00000000001"}, {
+    "job_clean": ("low", _fsb_job("Clean", "Clean", "information", "N/A")),
+    "job_low": ("low", _fsb_job("Low Risk", "Suspicious - Low", "notice", "N/A")),
+    "job_medium": ("medium", _fsb_job("Medium Risk", "Suspicious - Medium", "warning", "Suspicious.Behavior")),
+    "job_high": ("high", _fsb_job("High Risk", "Malicious", "alert", "W32/Ransom.EV!tr", 'behaviors="drops executable;modifies registry run key;deletes shadow copies;contacts C2" c2_ip="{{dst_ip}}"')),
+    "job_malicious": ("critical", _fsb_job("Malicious", "Malicious", "alert", "W32/Agent.TRJ!tr", 'behaviors="process injection;credential access;contacts C2" c2_ip="{{dst_ip}}"')),
+    "url_verdict": ("high", (FSB % ("0100106002", "event", "urljob", "warning")) + 'jobid="{{int:1000000-9999999}}" url="{{url}}" rating="Malicious" category="Phishing" verdict="Malicious" submit_type="FortiMail" msg="URL rated malicious"'),
+    "queue_backlog": ("low", (FSB % ("0100106010", "event", "system", "warning")) + 'msg="Scan queue backlog: {{int:50-400}} jobs pending" pending={{int:50-400}}'),
+    "vm_update": ("low", (FSB % ("0100106011", "event", "system", "notice")) + 'msg="Sandbox VM image update completed" version="{{int:10-99}}.{{int:1-9}}"'),
+    "admin_login": ("low", (FSB % ("0100106012", "event", "system", "information")) + 'user="admin" ui="GUI({{src_ip}})" action="login" status="success" msg="Administrator login succeeded"'),
+}, ["job_clean"] * 6 + ["job_low", "job_medium", "queue_backlog", "vm_update"])
+
+# ---------------------------------------------------------------- FortiDeceptor
+FDC = '<14>date={{ts_date}} time={{ts_time}} devname="{{dev_name}}" device_id="{{serial}}" logid="%s" type="%s" subtype="%s" pri="%s" '
+_DEC = 'decoy="{{choice:DC-HONEY-01|FS-HONEY-02|SCADA-DECOY-03|WEB-DECOY-04}}" decoy_ip="10.20.9.{{int:10-60}}" decoy_os="{{choice:Windows Server 2019|Ubuntu 22.04|Windows 10}}" '
+
+dev("fortideceptor", "Fortinet", "FortiDeceptor", "Deception", "kv", "syslog", "fortideceptor",
+    {"dev_name": "FDC-01", "serial": "FDCVM00000000001"}, {
+    "decoy_touch": ("high", (FDC % ("0300200001", "attack", "decoy", "alert")) + _DEC + 'attacker_ip="{{src_ip}}" attacker_host="{{host}}" service="{{choice:SSH|RDP|SMB|HTTP|FTP|Telnet}}" dstport={{choice:22|3389|445|80|21|23}} severity="High" msg="Connection to a decoy: no legitimate host should reach it"'),
+    "decoy_login_fail": ("high", (FDC % ("0300200002", "attack", "login", "warning")) + _DEC + 'attacker_ip="{{src_ip}}" service="{{choice:SSH|RDP|SMB}}" user="{{choice:administrator|root|admin|svc_backup}}" result="failure" severity="Medium" msg="Failed login to decoy"'),
+    "decoy_login_ok": ("critical", (FDC % ("0300200003", "attack", "login", "alert")) + _DEC + 'attacker_ip="{{src_ip}}" service="{{choice:SSH|RDP|SMB}}" user="{{choice:administrator|root|admin|svc_backup}}" result="success" severity="High" msg="Successful login to decoy"'),
+    "lure_cred_used": ("critical", (FDC % ("0300200004", "attack", "lure", "alert")) + _DEC + 'attacker_ip="{{src_ip}}" lure="{{choice:Saved RDP credential|Browser password|Mapped drive credential}}" user="{{user}}" severity="Critical" msg="Planted lure credential was used"'),
+    "decoy_malware": ("critical", (FDC % ("0300200005", "attack", "malware", "alert")) + _DEC + 'attacker_ip="{{src_ip}}" filename="{{file}}" sha256="{{sha256}}" malware_name="W32/Ransom.EV!tr" severity="Critical" msg="Malware dropped on decoy and sent to sandbox"'),
+    "lateral_move": ("high", (FDC % ("0300200006", "attack", "lateral", "alert")) + _DEC + 'attacker_ip="{{src_ip}}" next_decoy_ip="10.20.9.{{int:10-60}}" technique="{{choice:SMB admin share|RDP hop|SSH pivot}}" severity="High" msg="Lateral movement between decoys"'),
+    "incident": ("critical", (FDC % ("0300200010", "attack", "incident", "alert")) + 'incident_id={{int:1000-9999}} attacker_ip="{{src_ip}}" event_count={{int:3-40}} decoys_touched={{int:1-5}} stage="{{choice:Reconnaissance|Credential Access|Lateral Movement}}" severity="Critical" msg="Correlated deception incident"'),
+    "decoy_health": ("low", (FDC % ("0300200020", "event", "system", "information")) + 'msg="Decoy VM status OK" decoys_running={{int:4-12}}'),
+}, ["decoy_health"])
+
 # ---------------------------------------------------------------- FortiMail Workspace Security (CEF over syslog)
 # Matches the FortiMail Workspace parser on FortiAnalyzer:
 #   CEF:0|Fortinet|FortimailWorkspace|<ver>|<id>|<name>|<Low|Medium|High|Very-High>|key="value" key="value" ...
