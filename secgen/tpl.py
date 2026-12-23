@@ -20,7 +20,10 @@ DEFAULT_ASSETS = {
         {"name": n, "email": f"{n}@corp.example", "dept": d}
         for n, d in [("jsmith", "Finance"), ("mlopez", "Engineering"), ("akhan", "HR"), ("twilson", "Sales"),
                      ("rchen", "Engineering"), ("dnovak", "Legal"), ("lmartin", "Finance"), ("pgarcia", "IT"),
-                     ("sbrown", "Marketing"), ("kito", "Engineering"), ("ejones", "Executive"), ("hali", "Support")]
+                     ("sbrown", "Marketing"), ("kito", "Engineering"), ("ejones", "Executive"), ("hali", "Support"),
+                     ("cdubois", "Sales"), ("nrossi", "Finance"), ("vpatel", "Engineering"), ("owalker", "IT"),
+                     ("ysato", "Marketing"), ("bmoreau", "Legal"), ("fnguyen", "Support"), ("gschmidt", "HR"),
+                     ("tkowalski", "Engineering"), ("aibrahim", "Executive"), ("mfernandez", "Sales"), ("lthompson", "Finance")]
     ],
     "hosts": [
         {"name": f"WKS-{i:02d}", "ip": f"10.20.{1 + i // 6}.{10 + i}", "os": o}
@@ -37,10 +40,17 @@ DEFAULT_ASSETS = {
     "bad_domains": ["login-micros0ft-secure.test", "invoice-portal-update.test", "cdn-static-sync.test",
                     "update-service-check.test", "docs-share-secure.test"],
     "ai_apps": [
-        {"name": "ChatGPT", "domain": "chatgpt.com"}, {"name": "Claude", "domain": "claude.ai"},
-        {"name": "Google Gemini", "domain": "gemini.google.com"}, {"name": "Perplexity", "domain": "perplexity.ai"},
-        {"name": "DeepSeek", "domain": "chat.deepseek.com"}, {"name": "Microsoft Copilot", "domain": "copilot.microsoft.com"},
-        {"name": "Character.AI", "domain": "character.ai"}, {"name": "Hugging Face", "domain": "huggingface.co"},
+        {"name": "ChatGPT", "domain": "chatgpt.com", "fg": "OpenAI.ChatGPT", "uc": "Conversational Assistant"},
+        {"name": "Claude", "domain": "claude.ai", "fg": "Anthropic.Claude", "uc": "Conversational Assistant"},
+        {"name": "Google Gemini", "domain": "gemini.google.com", "fg": "Google.Gemini", "uc": "Conversational Assistant"},
+        {"name": "Perplexity", "domain": "perplexity.ai", "fg": "Perplexity.AI", "uc": "Enterprise Search"},
+        {"name": "DeepSeek", "domain": "chat.deepseek.com", "fg": "DeepSeek", "uc": "Conversational Assistant"},
+        {"name": "Microsoft Copilot", "domain": "copilot.microsoft.com", "fg": "Microsoft.Copilot", "uc": "Productivity Assistant"},
+        {"name": "Azure OpenAI", "domain": "openai.azure.com", "fg": "Microsoft.Azure.AI", "uc": "Productivity Assistant"},
+        {"name": "Azure AI Search", "domain": "search.windows.net", "fg": "Microsoft.Azure.AI.Search", "uc": "Enterprise Search"},
+        {"name": "GitHub Copilot", "domain": "copilot.github.com", "fg": "GitHub.Copilot", "uc": "Productivity Assistant"},
+        {"name": "Character.AI", "domain": "character.ai", "fg": "Character.AI", "uc": "Conversational Assistant"},
+        {"name": "Hugging Face", "domain": "huggingface.co", "fg": "Hugging.Face", "uc": "Productivity Assistant"},
     ],
     "geos": [
         {"country": "United States", "cc": "US", "city": "New York", "lat": 40.71, "lon": -74.0, "ip": "198.51.100.20"},
@@ -102,7 +112,7 @@ def defaults(A, r):
         "url": lambda: "https://" + r.choice(["www.example.com", "github.com", "docs.example.org"]) + "/" + r.choice(["index.html", "login", "download"]),
         "path": lambda: r.choice(["index.html", "login", "download", "api/v1/items"]), "file": lambda: r.choice(FILES),
         "sha256": lambda: "%064x" % r.getrandbits(256), "md5": lambda: "%032x" % r.getrandbits(128),
-        "ai_app": lambda: ai["name"], "ai_domain": lambda: ai["domain"],
+        "ai_app": lambda: ai["name"], "ai_domain": lambda: ai["domain"], "ai_fg": lambda: ai["fg"], "ai_uc": lambda: ai["uc"],
         "attack": lambda: r.choice(["Novell.NetBasic.Scripting.Server.Directory.Traversal", "Web.Server.Password.Files.Access", "Bash.Function.Definitions.Remote.Code.Execution", "Apache.Struts.2.REST.Plugin.Remote.Code.Execution", "Apache.Struts.2.DefaultActionMapper.Remote.Command.Execution", "Apache.Struts.2.ParametersInterceptor.Remote.Command.Execution", "HTTP.URI.Script.XSS", "Apache.Struts.2.OGNL.Script.Injection", "Php.Exe.Disclosure", "Adobe.XML.Entity.Injection", "HTTP.URI.SQL.Injection"]), "attackid": lambda: r.randint(10000, 60000), "dos_attack": lambda: "tcp_syn_flood",
         "dc": lambda: r.choice(dc)["name"], "ad_domain": lambda: A.get("ad_domain", "CORP"), "org": lambda: A.get("org", "Corp"), "org_domain": lambda: A.get("domain", "corp.example"),
         "logon_type": lambda: 3, "data_class": lambda: "Confidential", "ztna_app": lambda: r.choice(["hr-portal", "finance-erp", "git", "wiki"]),
@@ -121,6 +131,9 @@ def render(template, ctx, A, r, t, devmeta=None):
     cache = {}
     if "user" in ctx and "email_to" not in ctx: ctx = dict(ctx, email_to="%s@%s" % (ctx["user"], A.get("domain", "corp.example")))
     meta = devmeta or {}
+    if "ai_app" in ctx and "ai_fg" not in ctx:
+        hit = next((x for x in A["ai_apps"] if x["name"] == ctx["ai_app"]), None)
+        if hit: ctx = dict(ctx, ai_fg=hit["fg"], ai_uc=hit["uc"])
 
     def sub(m):
         name, arg = m.group(1), m.group(2)

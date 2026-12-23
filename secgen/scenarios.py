@@ -71,6 +71,8 @@ def shadow_ai(A, r):
     b.s(180, "fortidlp", "shadow_ai_upload", "Confidential file upload to unsanctioned AI app", "T1567", True, **k)
     b.s(182, "fortisase", "dlp_block", "FortiSASE DLP blocked upload to GenAI", "T1567", True, **k)
     b.s(185, "fortigate", "appctrl_ai_block", "FortiGate blocked AI application", "", False, **k)
+    b.s(92, "fortigate", "dlp_ai_block", "FortiGate DLP blocked sensitive data sent to GenAI", "T1567", True, **k)
+    b.s(184, "fortigate", "dlp_ai_log", "FortiGate DLP logged customer data sent to GenAI", "T1567", False, **k)
     b.s(200, "fortindr", "det_ai_exfil", "Large upload to generative AI service", "T1567", True, **k)
     return b.steps
 
@@ -157,6 +159,9 @@ def data_leak(A, r):
     b.s(300, "fortidlp", "cloud_upload", "Upload to personal cloud storage", "T1567.002", True, **k)
     b.s(305, "fortigate", "appctrl_upload", "File upload to external site seen by application control", "T1567", False, bytes=r.randint(50000000, 200000000), dst_ip=r.choice(A["external_ips"]), **k)
     b.s(310, "fortigate", "traffic", "Large outbound transfer", "T1048", False, bytes=r.randint(200000000, 900000000), dst_ip=r.choice(A["external_ips"]), **k)
+    b.s(312, "fortigate", "dlp_cc_block", "FortiGate DLP blocked credit card numbers", "T1048", True, **k)
+    b.s(314, "fortigate", "dlp_ssn_log", "FortiGate DLP logged SSN pattern leaving the network", "T1048", False, **k)
+    b.s(330, "fortimail", "mail_out_big", "Large attachment sent to a personal mailbox", "T1567", False, **k)
     b.s(320, "fortindr", "det_exfil", "Large outbound data transfer", "T1041", True, src_ip=a["src_ip"], dst_ip=r.choice(A["external_ips"]))
     b.s(400, "fortidlp", "email_exfil", "Sensitive data to personal email", "T1048.003", False, **k)
     b.s(480, "m365", "anon_link", "Anonymous sharing link created", "T1567", True, **k)
@@ -281,6 +286,8 @@ def insider(A, r):
     b.s(650, "fortidlp", "shadow_ai_paste", "Sensitive data pasted into AI", "T1567", True, ai_app=a["ai_app"], ai_domain=a["ai_domain"], **k)
     b.s(660, "fortipam", "pwd_verify_fail", "Privileged secret verification failed", "T1555", False, **k)
     b.s(700, "fortigate", "traffic", "Large upload to personal storage", "", False, bytes=r.randint(100000000, 500000000), **k)
+    b.s(702, "fortigate", "dlp_cc_block", "FortiGate DLP blocked sensitive data upload", "T1567", True, **k)
+    b.s(720, "fortimail", "mail_out_big", "Large attachment sent to a personal mailbox", "T1048", False, **k)
     return b.steps
 
 
@@ -297,4 +304,40 @@ def ztna_violation(A, r):
     b.s(310, "fortisase", "ztna_deny", "SASE private access denied", "", False, ztna_app="hr-portal", **k)
     b.s(320, "fortigate", "traffic_deny", "Direct access attempt denied", "", False, **k)
     b.s(60, "forticlient", "ems_console_login", "EMS console login", "", False, **k)
+    return b.steps
+
+
+@scenario("genai_governance", "AI: GenAI usage across the organization",
+          "Many users using sanctioned and unsanctioned GenAI apps (productivity, enterprise search, conversational), with a few blocks and DLP violations. Feeds the FortiAnalyzer Gen AI dashboards.",
+          ["AI", "DLP"])
+def genai_governance(A, r):
+    a = actor(A, r); b = B(a)
+    users = r.sample(A["users"], min(len(A["users"]), r.randint(5, 9)))
+    apps = A["ai_apps"]
+    t = 0
+    for u in users:
+        for _ in range(r.randint(3, 7)):
+            ap = r.choice(apps); t += r.randint(2, 40)
+            k = dict(user=u["name"], ai_app=ap["name"], ai_domain=ap["domain"], dept=u["dept"])
+            b.s(t, "fortigate", "appctrl_ai", "%s used %s" % (u["name"], ap["fg"]), "", False, **k)
+            if r.random() < 0.3: b.s(t + 1, "fortidlp", "shadow_ai_use", "AI usage visibility: %s" % ap["name"], "", False, **k)
+            if r.random() < 0.2: b.s(t + 2, "fortisase", "swg_ai_allow", "GenAI site allowed (monitor)", "", False, **k)
+        ap = r.choice(apps); k = dict(user=u["name"], ai_app=ap["name"], ai_domain=ap["domain"], dept=u["dept"])
+        if r.random() < 0.5: b.s(t + 5, "fortigate", "appctrl_ai_block", "FortiGate blocked %s" % ap["fg"], "", False, **k)
+        if r.random() < 0.4: b.s(t + 8, "fortigate", r.choice(["dlp_ai_block", "dlp_ai_log"]), "FortiGate DLP violation toward %s" % ap["fg"], "T1567", True, **k)
+        if r.random() < 0.3: b.s(t + 9, "fortidlp", "shadow_ai_paste", "Sensitive data pasted into %s" % ap["name"], "T1567", True, **k)
+    return b.steps
+
+
+@scenario("mail_hygiene", "Email flow and mail threat mix",
+          "A realistic mix of inbound, outbound, newsletter, spam, adult-content, malicious-URL, attachment and impersonation mail. Feeds the FortiAnalyzer FortiMail dashboards.",
+          ["Phishing", "Email"])
+def mail_hygiene(A, r):
+    a = actor(A, r); b = B(a)
+    mix = ["mail_ok"] * 10 + ["mail_out"] * 5 + ["mail_newsletter"] * 4 + ["mail_spam"] * 5 + ["mail_adult", "mail_url_attack", "mail_attach_attack", "mail_impersonation", "smtp_auth_fail"]
+    for i in range(r.randint(30, 50)):
+        u = r.choice(A["users"])
+        b.s(i * r.randint(5, 40), "fortimail", r.choice(mix), "", "", False, user=u["name"], email_to=u["email"])
+    b.s(10, "fortimail", "mail_phish_blocked", "Impersonation blocked", "T1566", True, user=a["user"], email_to=a["email_to"])
+    b.s(12, "fortimail_ws", "detect_phish", "Phishing detected after delivery", "T1566", True, user=a["user"], email_to=a["email_to"])
     return b.steps
