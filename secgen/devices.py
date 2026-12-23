@@ -283,18 +283,39 @@ dev("fortisandbox", "Fortinet", "FortiSandbox", "Sandbox", "kv", "syslog", "fort
 }, ["job_clean"] * 6 + ["job_low", "job_medium", "queue_backlog", "vm_update"])
 
 # ---------------------------------------------------------------- FortiDeceptor
+# Fields follow the "Summary of Incident" of a FortiDeceptor analysis report (v6.3): Last Activity, Start, Severity, Protocol, Type,
+# Attacker MAC / IP / Port, Victim IP / Port, Decoy ID, Decoy Name and incident ID. Only the "Interaction" type was present in the
+# sample (SSH, Critical); the other protocols and types are best effort. The syslog layout itself is a best guess.
 FDC = '<14>date={{ts_date}} time={{ts_time}} devname="{{dev_name}}" device_id="{{serial}}" logid="%s" type="%s" subtype="%s" pri="%s" '
-_DEC = 'decoy="{{choice:DC-HONEY-01|FS-HONEY-02|SCADA-DECOY-03|WEB-DECOY-04}}" decoy_ip="10.20.9.{{int:10-60}}" decoy_os="{{choice:Windows Server 2019|Ubuntu 22.04|Windows 10}}" '
+_DECOY = '{{choice:FSA|DC-HONEY-01|FS-HONEY-02|WEB-DECOY-04}}'
+
+
+def _inc(proto, port, typ="Interaction", sev="Critical", extra=""):
+    return ('incident_id={{int:1270000000000000000-1279999999999999999}} start_time="{{ts_date}} {{ts_time}} UTC" last_activity="{{ts_date}} {{ts_time}} UTC" '
+            'severity="%s" protocol="%s" incident_type="%s" attacker_mac="02:{{hex:2}}:{{hex:2}}:{{hex:2}}:{{hex:2}}:{{hex:2}}" attacker_ip="{{src_ip}}" '
+            'attacker_port={{src_port}} victim_ip="10.20.9.{{int:10-60}}" victim_port=%s decoy_id={{int:1250000000000000000-1269999999999999999}} '
+            'decoy_name="%s" %s') % (sev, proto, typ, port, _DECOY, extra)
+
+
+def _fdc(proto, port, msg, typ="Interaction", sev="Critical", pri="alert", extra=""):
+    return (FDC % ("0300200001", "attack", "decoy", pri)) + _inc(proto, port, typ, sev, extra) + 'msg="%s"' % msg
+
 
 dev("fortideceptor", "Fortinet", "FortiDeceptor", "Deception", "kv", "syslog", "fortideceptor",
     {"dev_name": "FDC-01", "serial": "FDCVM00000000001"}, {
-    "decoy_touch": ("high", (FDC % ("0300200001", "attack", "decoy", "alert")) + _DEC + 'attacker_ip="{{src_ip}}" attacker_host="{{host}}" service="{{choice:SSH|RDP|SMB|HTTP|FTP|Telnet}}" dstport={{choice:22|3389|445|80|21|23}} severity="High" msg="Connection to a decoy: no legitimate host should reach it"'),
-    "decoy_login_fail": ("high", (FDC % ("0300200002", "attack", "login", "warning")) + _DEC + 'attacker_ip="{{src_ip}}" service="{{choice:SSH|RDP|SMB}}" user="{{choice:administrator|root|admin|svc_backup}}" result="failure" severity="Medium" msg="Failed login to decoy"'),
-    "decoy_login_ok": ("critical", (FDC % ("0300200003", "attack", "login", "alert")) + _DEC + 'attacker_ip="{{src_ip}}" service="{{choice:SSH|RDP|SMB}}" user="{{choice:administrator|root|admin|svc_backup}}" result="success" severity="High" msg="Successful login to decoy"'),
-    "lure_cred_used": ("critical", (FDC % ("0300200004", "attack", "lure", "alert")) + _DEC + 'attacker_ip="{{src_ip}}" lure="{{choice:Saved RDP credential|Browser password|Mapped drive credential}}" user="{{user}}" severity="Critical" msg="Planted lure credential was used"'),
-    "decoy_malware": ("critical", (FDC % ("0300200005", "attack", "malware", "alert")) + _DEC + 'attacker_ip="{{src_ip}}" filename="{{file}}" sha256="{{sha256}}" malware_name="W32/Ransom.EV!tr" severity="Critical" msg="Malware dropped on decoy and sent to sandbox"'),
-    "lateral_move": ("high", (FDC % ("0300200006", "attack", "lateral", "alert")) + _DEC + 'attacker_ip="{{src_ip}}" next_decoy_ip="10.20.9.{{int:10-60}}" technique="{{choice:SMB admin share|RDP hop|SSH pivot}}" severity="High" msg="Lateral movement between decoys"'),
-    "incident": ("critical", (FDC % ("0300200010", "attack", "incident", "alert")) + 'incident_id={{int:1000-9999}} attacker_ip="{{src_ip}}" event_count={{int:3-40}} decoys_touched={{int:1-5}} stage="{{choice:Reconnaissance|Credential Access|Lateral Movement}}" severity="Critical" msg="Correlated deception incident"'),
+    "decoy_ssh": ("critical", _fdc("SSH", 22, "Attacker interacted with a decoy over SSH")),
+    "decoy_rdp": ("critical", _fdc("RDP", 3389, "Attacker interacted with a decoy over RDP")),
+    "decoy_smb": ("critical", _fdc("SMB", 445, "Attacker interacted with a decoy over SMB")),
+    "decoy_http": ("high", _fdc("HTTP", 80, "Attacker interacted with a decoy web server", sev="High")),
+    "decoy_ftp": ("high", _fdc("FTP", 21, "Attacker interacted with a decoy FTP server", sev="High")),
+    "decoy_telnet": ("high", _fdc("TELNET", 23, "Attacker interacted with a decoy over Telnet", sev="High")),
+    "decoy_scan": ("medium", _fdc("TCP", "{{int:1-1024}}", "Port scan of a decoy", typ="Scan", sev="Medium", pri="warning").replace('victim_port={{int:1-1024}}', 'victim_port={{int:1-1024}}')),
+    "decoy_login_fail": ("high", (FDC % ("0300200002", "attack", "login", "warning")) + _inc("SSH", 22, extra='user="{{choice:administrator|root|admin|svc_backup}}" result="failure" ') + 'msg="Failed login to decoy"'),
+    "decoy_login_ok": ("critical", (FDC % ("0300200003", "attack", "login", "alert")) + _inc("SSH", 22, extra='user="{{choice:administrator|root|admin|svc_backup}}" result="success" ') + 'msg="Successful login to decoy"'),
+    "lure_cred_used": ("critical", (FDC % ("0300200004", "attack", "lure", "alert")) + _inc("SMB", 445, typ="Lure", extra='lure="{{choice:Saved RDP credential|Browser password|Mapped drive credential}}" user="{{user}}" ') + 'msg="Planted lure credential was used"'),
+    "decoy_malware": ("critical", (FDC % ("0300200005", "attack", "malware", "alert")) + _inc("SMB", 445, typ="Malware", extra='filename="{{file}}" sha256="{{sha256}}" malware_name="W32/Ransom.EV!tr" ') + 'msg="Malware dropped on decoy and sent to sandbox"'),
+    "lateral_move": ("high", (FDC % ("0300200006", "attack", "lateral", "alert")) + _inc("SMB", 445, typ="Lateral Movement", sev="High", extra='next_decoy_ip="10.20.9.{{int:10-60}}" technique="{{choice:SMB admin share|RDP hop|SSH pivot}}" ') + 'msg="Lateral movement between decoys"'),
+    "incident": ("critical", (FDC % ("0300200010", "attack", "incident", "alert")) + _inc("SSH", 22, typ="Campaign", extra='event_count={{int:3-300}} decoys_touched={{int:1-5}} stage="{{choice:Reconnaissance|Credential Access|Lateral Movement}}" ') + 'msg="Correlated deception incident"'),
     "decoy_health": ("low", (FDC % ("0300200020", "event", "system", "information")) + 'msg="Decoy VM status OK" decoys_running={{int:4-12}}'),
 }, ["decoy_health"])
 

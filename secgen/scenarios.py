@@ -101,9 +101,11 @@ def ransomware(A, r):
     b.s(134, "fortigate", "av_blocked", "Malicious macro document blocked by antivirus", "T1204.002", True, file="Invoice_8841.xlsm", domain=a["c2_domain"], dst_ip=a["c2_ip"], **k)
     b.s(138, "fortigate", "sandbox_submit", "Suspicious file submitted to FortiSandbox", "", False, file="Invoice_8841.xlsm", domain=a["c2_domain"], dst_ip=a["c2_ip"], **k)
     b.s(150, "fortisandbox", "job_high", "FortiSandbox rated the macro document High Risk", "T1204.002", True, file="Invoice_8841.xlsm", user=a["user"], src_ip=a["src_ip"], dst_ip=a["c2_ip"])
-    b.s(240, "fortideceptor", "decoy_touch", "Host probed a decoy file server", "T1018", True, src_ip=a["src_ip"], host=a["host"])
+    b.s(240, "fortideceptor", "decoy_ssh", "Host probed a decoy file server", "T1018", True, src_ip=a["src_ip"], host=a["host"])
     b.s(250, "fortideceptor", "lure_cred_used", "Planted credential used", "T1078", True, src_ip=a["src_ip"], user=a["user"])
     b.s(255, "fortideceptor", "lateral_move", "Lateral movement between decoys", "T1021", True, src_ip=a["src_ip"])
+    b.s(256, "fortideceptor", "decoy_smb", "SMB session to a decoy file server", "T1021.002", True, src_ip=a["src_ip"])
+    b.s(257, "fortideceptor", "decoy_rdp", "RDP session to a decoy server", "T1021.001", True, src_ip=a["src_ip"])
     b.s(260, "fortideceptor", "incident", "Correlated deception incident", "T1021", True, src_ip=a["src_ip"])
     b.s(150, "crowdstrike", "det_macro", "Office spawned PowerShell", "T1059.001", True, **k)
     b.s(152, "fortiedr", "script_exec", "FortiEDR blocked a suspicious script launched by Office", "T1059.001", True, **k)
@@ -215,8 +217,10 @@ def ddos(A, r):
 def ips_ndr(A, r):
     a = actor(A, r); b = B(a)
     b.s(0, "fortindr", "det_scan", "Internal port scan", "T1046", True, src_ip=a["src_ip"])
+    for i in range(r.randint(4, 10)): b.s(1 + i, "fortideceptor", "decoy_scan", "Port scan of a decoy", "T1046", i == 0, src_ip=a["src_ip"])
     b.s(10, "fortigate", "ips", "Exploit attempt blocked", "T1190", True, attack="Apache.Log4j.Error.Log.Remote.Code.Execution", src_ip=a["attacker_ip"], dst_ip=a["srv_ip"], dst_port=8080)
-    b.s(40, "fortideceptor", "decoy_touch", "External attacker touched a decoy web server", "T1190", True, src_ip=a["attacker_ip"])
+    for i in range(r.randint(15, 40)): b.s(35 + i * 2, "fortideceptor", "decoy_ssh", "SSH connection burst to a decoy", "T1110", i == 0, src_ip=a["attacker_ip"])
+    b.s(40, "fortideceptor", "decoy_http", "External attacker touched a decoy web server", "T1190", True, src_ip=a["attacker_ip"])
     b.s(45, "fortideceptor", "decoy_malware", "Exploit payload dropped on a decoy", "T1105", True, src_ip=a["attacker_ip"])
     b.s(50, "fortisandbox", "job_malicious", "FortiSandbox rated the dropped payload Malicious", "T1105", True, src_ip=a["attacker_ip"], dst_ip=a["c2_ip"], user=a["user"])
     for i, sig in enumerate(["Apache.Struts.2.REST.Plugin.Remote.Code.Execution", "Bash.Function.Definitions.Remote.Code.Execution",
@@ -308,7 +312,7 @@ def insider(A, r):
     b.s(650, "fortidlp", "shadow_ai_paste", "Sensitive data pasted into AI", "T1567", True, ai_app=a["ai_app"], ai_domain=a["ai_domain"], **k)
     b.s(660, "fortipam", "pwd_verify_fail", "Privileged secret verification failed", "T1555", False, **k)
     b.s(700, "fortigate", "traffic", "Large upload to personal storage", "", False, bytes=r.randint(100000000, 500000000), **k)
-    b.s(250, "fortideceptor", "decoy_touch", "Insider browsed a decoy share", "T1135", True, src_ip=a["src_ip"], host=a["host"])
+    b.s(250, "fortideceptor", "decoy_ssh", "Insider browsed a decoy share", "T1135", True, src_ip=a["src_ip"], host=a["host"])
     b.s(702, "fortigate", "dlp_cc_block", "FortiGate DLP blocked sensitive data upload", "T1567", True, **k)
     b.s(720, "fortimail", "mail_out_big", "Large attachment sent to a personal mailbox", "T1048", False, **k)
     return b.steps
